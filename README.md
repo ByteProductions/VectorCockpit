@@ -11,8 +11,9 @@
 </p>
 
 <p align="center">
+  <a href="https://byteproductions.github.io/VectorCockpit/"><img src="docs/vector-demo.svg" width="194" alt="Try the demo in your browser"></a>
   <a href="https://github.com/ByteProductions/VectorCockpit/releases/latest"><img src="docs/vector-download.svg" width="292" alt="Download Vector Cockpit for Windows x64"></a><br>
-  Free · Portable ZIP · No installer
+  Browser demo · Free Windows app · Portable ZIP
 </p>
 
 <p align="center">
@@ -29,6 +30,10 @@
 <p align="center"><em>All screenshots use simulated readings. Select any screen for a full-size view.</em></p>
 
 ## Quick start
+
+**[Try the interactive demo](https://byteproductions.github.io/VectorCockpit/)** in your browser. Launch a decoy, lower the landing gear or adjust power priorities. All readings and actions are simulated. No game, account or installation required. Refresh to reset your changes.
+
+### Connect the Windows app
 
 1. Download the [Windows x64 ZIP](https://github.com/ByteProductions/VectorCockpit/releases/latest), extract the entire folder and run **VectorCockpit.exe**. Try **Demo** with the game closed. The app requires [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 2. In Star Citizen, open **Options → Comms, FOIP, VR & Head Tracking**. Enable **Game Telemetry**, set **Local Services Access** to **Local Only** and enter the universe.
@@ -77,7 +82,9 @@ In this example, the rock needs **131%** of the Helix I's available power. Addin
 
 ## About Vector Cockpit
 
-[ByteProductions](https://github.com/ByteProductions) builds Vector Cockpit as a free, independent Star Citizen companion. Ship diagrams and mining calculations are approximate. Available data and commands vary by ship, seat and game patch. Open **Actions → Inspect game** to see what your session exposes.
+[ByteProductions](https://github.com/ByteProductions) builds Vector Cockpit as a free, independent Star Citizen companion. We use OpenAI Codex to help write and test the code.
+
+Ship diagrams and mining calculations are approximate. Available data and commands vary by ship, seat and game patch. In the Windows app, open **Actions → Inspect game** to see what your session exposes.
 
 **Privacy.** Game data and settings stay on your PC. Vector Cockpit never captures the game screen. Optional blueprint downloads and mission lookups contact Star Citizen Wiki. [See what gets saved](GUIDE.md#privacy-and-support).
 

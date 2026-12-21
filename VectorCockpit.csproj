@@ -22,6 +22,6 @@
     <Content Include="ui/**/*;sdk/LICENSE;sdk/NOTICE;sdk/SDK_VERSION.md;LICENSE;README.md;GUIDE.md;CONTROL-AUDIT.md" CopyToOutputDirectory="PreserveNewest" />
     <Compile Remove="tests/**/*.cs;concepts/**/*.cs" />
     <InternalsVisibleTo Include="Checks" />
-    <Content Include="docs/vector-flight.png;docs/vector-on-foot.png;docs/vector-mfd.png;docs/vector-mining.png;docs/vector-cockpit.svg;docs/vector-download.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="docs/vector-flight.png;docs/vector-on-foot.png;docs/vector-mfd.png;docs/vector-mining.png;docs/vector-cockpit.svg;docs/vector-demo.svg;docs/vector-download.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

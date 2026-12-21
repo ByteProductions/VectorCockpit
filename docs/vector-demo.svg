@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="228" height="54" viewBox="0 0 228 54" role="img" aria-labelledby="title">
+  <title id="title">Try the demo</title>
+  <path d="M1 1H227V40L214 53H1Z" fill="#0a1d2b" stroke="#75e5f6" stroke-width="2"/>
+  <path d="M20 16L37 27L20 38Z" fill="#75e5f6"/>
+  <path d="M53 12V42" stroke="#358fa3"/>
+  <text x="73" y="33" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="bold" fill="#75e5f6">Try the demo</text>
+</svg>

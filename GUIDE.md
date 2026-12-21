@@ -150,3 +150,9 @@ dotnet publish VectorCockpit.csproj -c Release -r win-x64 --self-contained true 
 ```
 
 The tests use a loopback game simulator and an isolated WebView2 profile. Set `EDGE_CHECK_WIKI=1` to include the optional live catalog check.
+
+### Browser demo
+
+The [interactive demo](https://byteproductions.github.io/VectorCockpit/) runs on GitHub Pages. Six scenarios use simulated telemetry, a sample planner and fictional recipes. Buttons change the simulation. The demo has no game connection, passphrase field, file import or online catalog. All changes stay in memory until the page reloads.
+
+To build the static site from the repository root, run `node demo/build.mjs` with a current version of Node.js. The builder uses only built-in modules and requires an empty output directory. It defaults to `dist/demo`. Serve that directory with a local HTTP server to test it. The public site serves only the generated files at the root of the separate `gh-pages` branch.
