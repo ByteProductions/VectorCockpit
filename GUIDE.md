@@ -131,3 +131,22 @@ The **Refinery ready** badge appears in the footer of every open dashboard windo
 - Keep Star Citizen in front while using the touchscreen. HUD buttons, command lists and pop-out panels block window activation and WebView keyboard focus during ordinary taps. Tapping a text field or picker, or editing panels, allows keyboard focus. Return to the game after typing.
 - Vector Cockpit handles one finger per dashboard window and sends touchscreen contacts directly to the HUD. If a driver sends mouse clicks instead, the app treats them as mouse clicks.
 - During a HUD touch, if Star Citizen is in front and already confines a hidden pointer to its window, Vector Cockpit holds the desktop pointer at that spot. Lifting your finger, losing contact, or starting text entry ends the hold. It also stops if you switch apps or after five seconds. This can briefly limit mouse movement during a hold.
+
+## Privacy and support
+
+- **Game connection.** Telemetry stays on your device over `127.0.0.1:2942`. The app does not capture the game screen, upload logs or write game files. The optional LIVE log reader keeps summaries in memory during the connection.
+- **Local storage.** Layouts, planner entries, cached recipes and preferences stay in `%LOCALAPPDATA%\EdgeSystems` for compatibility with earlier builds. **Remember on this PC** protects the passphrase with Windows DPAPI for your account. Use **Forget link** to remove it. To reset all settings, close the app and move that folder aside. Keep backups private.
+- **Optional downloads.** Updating blueprints or looking up missions contacts [Star Citizen Wiki](https://api.star-citizen.wiki/blueprints). The service sees your IP address and the requested page number or public blueprint ID. Searches and tracked recipes stay local.
+
+For help or general privacy questions, contact ByteProductions through [GitHub Issues](https://github.com/ByteProductions/VectorCockpit/issues). Issues are public. Leave out credentials, logs and personal information. [Report security concerns privately](https://github.com/ByteProductions/VectorCockpit/security/advisories/new).
+
+## Build from source
+
+Use Windows x64 with the .NET 10 SDK and WebView2. Run these commands from the repository root with an empty publish directory.
+
+```powershell
+dotnet run -c Release --project tests
+dotnet publish VectorCockpit.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o dist/VectorCockpit
+```
+
+The tests use a loopback game simulator and an isolated WebView2 profile. Set `EDGE_CHECK_WIKI=1` to include the optional live catalog check.
