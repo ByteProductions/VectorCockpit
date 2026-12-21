@@ -6,6 +6,17 @@ A customizable Star Citizen dashboard for Windows. Keep flight instruments, ship
 
 ![Vector Cockpit flight display with simulated telemetry](docs/vector-flight.png)
 
+## Features
+
+- **Live telemetry** — Monitor speed, fuel, hull, shield faces and suit vitals across 16 screens.
+- **Automatic switching** — Follow the pilot seat, turret, ground vehicle or on-foot view as you move.
+- **Custom layouts** — Move, resize or hide panels and save separate control layouts for each ship.
+- **Multi-monitor MFDs** — Choose from 19 instruments. Right-click a tab or instrument to open it in its own window.
+- **Touch controls** — Call ATC, toggle gear and VTOL, adjust power priorities or launch countermeasures when available.
+- **Ship alerts** — Watch for incoming missiles, low hull and proximity warnings, with optional spoken alerts.
+- **[Mining and refining](GUIDE.md#refinery-manager)** — Compare mining heads, estimate fracture power and track refinery timers and costs.
+- **[Blueprints](GUIDE.md#blueprint-catalog)** — Search cached recipes, check off materials and see what you still need to mine.
+
 ## Quick start
 
 1. Extract the **VectorCockpit** ZIP and run **VectorCockpit.exe**. Try **Demo** before connecting. The app requires [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
@@ -13,12 +24,6 @@ A customizable Star Citizen dashboard for Windows. Keep flight instruments, ship
 3. Tap **Demo**, paste your telemetry passphrase and tap **Connect**. Look for **Live**.
 
 Leave **Enable game buttons** unchecked for read-only use. Before enabling controls, review the [single-tap actions and keyboard settings](GUIDE.md#remember-game-buttons).
-
-## Make it yours
-
-- **Edit panels** to move, resize or hide instruments.
-- Right-click a tab to give it a separate window. **Auto** switches screens when you change seats.
-- Use [Mining and Blueprints](GUIDE.md#blueprint-catalog) to plan materials and track refinery orders.
 
 ## Privacy and support
 
