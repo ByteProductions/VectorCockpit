@@ -1,0 +1,26 @@
+bin/
+obj/
+dist/
+EdgeSystems-v*/
+.vs/
+*.user
+*.suo
+*.dpapi
+*.pfx
+.env*
+*.log
+*.zip
+*.WebView2/
+# Local comparison notes, design studies and captures
+/concepts/
+/*-REVIEW.md
+/docs/flight.png
+/docs/hulls.png
+*.pdb
+*.key
+*.pem
+*.p12
+*.dpapi.*
+/Browser/
+/panels.json
+/buttons.preference

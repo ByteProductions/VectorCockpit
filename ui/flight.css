@@ -1,0 +1,67 @@
+#flightWarning{white-space:nowrap;flex:none;letter-spacing:.13em;padding:.17rem .8rem;border-inline:.2rem solid currentColor;background:color-mix(in srgb,currentColor 14%,transparent)}
+body:has(#flightWarning.danger:not([hidden])) footer{border-color:#ff6a75}
+#deckName{overflow-wrap:anywhere}
+#serviceButton{color:var(--a);min-width:7rem;padding-inline:.55rem}
+#serviceButton b{display:none}
+#serviceButton.due{color:var(--warn);border-color:currentColor;background:#38261a}
+#serviceButton.due b{display:inline-grid;place-items:center;color:var(--bg);background:var(--warn);min-width:1.25rem;height:1.25rem}
+#serviceDialog{width:min(37rem,93vw)}
+#serviceDialog .row{margin:0}
+#serviceDialog h2{margin:0 auto 0 0}
+#serviceShip{color:var(--muted);margin:.4rem 0 .85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#serviceReadings{height:min(21rem,64vh);container-type:size}
+.serviceList{display:grid;grid-template-rows:auto 1fr 1.6fr 1fr 1fr auto;min-height:0;height:100%;flex:1;text-transform:uppercase;letter-spacing:.07em;font-size:min(.9rem,3.45cqw,4.7cqh)}
+.serviceHead,.serviceRow{display:flex;align-items:center;gap:.6em}
+.serviceHead{justify-content:space-between;background:color-mix(in srgb,var(--a) 9%,transparent);color:var(--a);padding:.7em}
+.serviceRow{border-bottom:var(--stroke);padding:0 .45em}
+.serviceRow .ic{color:currentColor;width:1.35em;height:1.35em}
+.serviceRow b{margin-left:auto;font:600 1.25em Consolas}
+.serviceRow small{text-align:right;width:7em;font-size:.83em}
+.serviceRow.restock{display:grid;grid-template-columns:auto 1fr auto auto;align-content:center;row-gap:.25em}
+.restock [data-check]{font-size:.9em}
+.restock small{grid-column:2/-1;width:auto;text-align:left;color:var(--muted);text-transform:none;font-size:.94em}
+.serviceList .missing,.serviceNote{color:var(--muted)}
+.serviceNote{font-size:.85em;letter-spacing:.03em;text-transform:none;line-height:1.35;padding-top:.65em}
+.landingPanel{display:grid;grid-template-rows:auto 1fr auto 1.6fr;gap:.6em;flex:1;min-height:0;font-size:min(.93rem,3.65cqw,4.3cqh);text-transform:uppercase;letter-spacing:.07em}
+.landingPhase{text-align:center;color:var(--a);padding:.48em;background:color-mix(in srgb,currentColor 10%,transparent);border-inline:.2em solid;letter-spacing:.16em}
+.landingPhase.danger{color:#ff6a75}
+.landingPhase.ok{color:var(--ok)}
+.landingNumbers,.landingKeys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em;text-align:center}
+.landingNumbers{align-items:center;color:var(--muted)}
+.landingNumbers b{display:block;margin-top:.1em;font:600 min(2.2em,7cqw,9cqh)/1.1 Consolas;color:var(--ink);letter-spacing:0}
+.landingScale{position:relative;display:flex;justify-content:space-between;align-items:end;height:2.4em;margin:0 .65em;color:var(--muted);border-top:var(--stroke);background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 5%) top/100% .6em no-repeat}
+.landingScale span{font-size:.82em}
+.landingScale span:nth-last-child(2){position:absolute;left:50%;transform:translateX(-50%)}
+.landingScale i{position:absolute;top:-.25em;transform:translateX(-50%);border-inline:.46em solid transparent;border-top:.95em solid var(--a)}
+.landingKeys{grid-template-rows:repeat(2,minmax(0,1fr))}
+.landingKeys button{display:grid;place-content:center;gap:.2em;font-size:1em;min-height:0;height:100%;padding:0}
+.landingKeys button span{font-size:.85em;color:var(--muted)}
+.landingKeys button:disabled{opacity:1;background:transparent;color:var(--ink);border:var(--stroke)}
+@media(max-width:1100px){
+  body:has(#serviceButton:not([hidden])) .brand{display:none}
+  #serviceButton{min-width:5.8rem;padding-inline:.3rem}
+}
+.quantumLines{display:none;pointer-events:none}
+.speedLines{display:none;opacity:.38;stroke:var(--a);pointer-events:none}
+.speedLines path{stroke-dashoffset:var(--phase)}
+.quantumLines path{stroke-dashoffset:var(--offset)}
+body[data-quantum=Traveling] .quantumLines{display:block;stroke:var(--a);opacity:.55}
+body[data-quantum=Traveling] .vScope{background:radial-gradient(ellipse,transparent 25%,#399bcb42 48%,transparent 70%)}
+body[data-quantum=Traveling] :is(.vRoute,.routeLine){color:var(--a);border-color:var(--a)}
+body[data-quantum=Aligning] .vScope .marks{color:var(--a);opacity:.75}
+body[data-missile=caution] .vScope .marks{color:var(--warn);opacity:.9}
+body[data-missile=danger] .vScope .marks{color:#ff6a75;opacity:1}
+.shieldArc.lossFlash circle:first-child{stroke:#ffbd56;stroke-width:9}
+.lossFlash:not(.shieldArc){background:#ff58664d}
+@media(prefers-reduced-motion:no-preference){
+  .speedLines path{animation:stream var(--period) linear var(--delay) infinite}
+  #flightWarning.danger{animation:threat 1s ease-in-out 3}
+  body[data-quantum=Traveling] .quantumLines path{animation:transit .68s linear var(--phase,0s) infinite}
+  .shieldArc.lossFlash circle:first-child{animation:shieldLoss .85s ease-out var(--loss-delay) both}
+  .lossFlash:not(.shieldArc){animation:hullLoss .85s ease-out var(--loss-delay) both}
+}
+@keyframes threat{50%{background:#ff6a754a;box-shadow:inset 0 0 .6rem #ff6a7533}}
+@keyframes transit{from{stroke-dashoffset:var(--offset)}to{stroke-dashoffset:calc(var(--offset) - 45)}}
+@keyframes stream{from{stroke-dashoffset:var(--phase)}to{stroke-dashoffset:calc(var(--phase) - 40)}}
+@keyframes shieldLoss{from{stroke:white;stroke-width:13}25%{stroke:#ffbd56}to{stroke:#ff9166;stroke-width:6}}
+@keyframes hullLoss{from{background:#ff586679}to{background:transparent}}

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src https://api.star-citizen.wiki/api/blueprints https://api.star-citizen.wiki/api/blueprints/; base-uri 'none'; form-action 'none'">
+<title>Vector Cockpit</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="screens.css">
+<link rel="stylesheet" href="vector.css">
+<link rel="stylesheet" href="suit.css">
+<link rel="stylesheet" href="flight.css">
+<script defer src="flight.js"></script>
+<script defer src="airframe.js"></script>
+<script defer src="fleet.js"></script>
+<script defer src="hud.js"></script>
+<script defer src="suit.js"></script>
+<script defer src="screens.js"></script>
+<script defer src="refinery.js"></script>
+<script defer src="tools.js"></script>
+<script defer src="blueprints.js"></script>
+<script defer src="controls.js"></script>
+<script defer src="vector.js"></script>
+<script defer src="cockpit.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 56 42"><path d="M1 4h13l14 21L42 4h13L28 41zM20 4h16l-8 13z"/></svg><strong id="brand"></strong></div>
+  <button id="browse" title="All screens">Screens ▾</button>
+  <button id="prev" aria-label="Previous screen">←</button>
+  <span id="ordinal"></span>
+  <nav id="tabs"></nav>
+  <button id="next" aria-label="Next screen">→</button>
+  <div id="craftTitle"><span class="name"></span><span class="tag"></span><span class="maker"></span></div>
+  <button id="miningButton" hidden>Mining</button>
+  <button id="serviceButton" hidden aria-label="Ship service checklist">Service<b></b></button>
+  <button id="layout" title="Switch between the Vector flight deck and your editable grid">Vector</button>
+  <button id="journalButton" hidden>Log</button>
+  <button id="controlProfile" hidden>Shared layout</button>
+  <button id="commands" title="Game commands for this connection">Actions</button>
+  <button id="auto" title="Follow walking, piloting, driving, turret and mining modes" aria-pressed="true">Auto on</button>
+  <button id="connect"><i></i><span id="source">Demo</span></button>
+  <button id="edit">Edit panels</button>
+  <button id="style" aria-label="Appearance and tabs" title="Appearance and tabs"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/><path class="knobs" d="M8 3v6m8 0v6m-6 0v6"/></svg></button>
+  <button id="fill" aria-label="Toggle full screen" title="Toggle full screen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg></button>
+  <button id="exit" aria-label="Close" title="Close">×</button>
+</header>
+<div id="mfdStrip" hidden></div>
+<main id="grid"></main>
+<dialog id="serviceDialog">
+  <div class="row"><h2>Ship service</h2><button id="serviceFloat">Separate window ↗</button><button data-close>Close</button></div>
+  <div id="serviceShip"></div>
+  <div id="serviceReadings"></div>
+</dialog>
+<dialog id="orePad" aria-labelledby="oreTitle">
+  <div class="row"><h2 id="oreTitle"></h2><output id="oreValue"></output></div>
+  <div id="oreKeys"></div>
+  <div class="row"><button data-close>Cancel</button><button id="oreClear">Clear</button><button id="oreApply" class="primary">Apply</button></div>
+</dialog>
+<dialog id="laserPicker" aria-labelledby="laserTitle">
+  <div class="row"><h2 id="laserTitle">Mining head</h2><button data-close>Back</button></div>
+  <p id="laserReport"></p>
+  <p>Stock power and resistance modifier, or required power share after a raw scan. Use Manual for modified or combined lasers.</p>
+  <div id="laserOptions"></div>
+</dialog>
+<dialog id="journalView">
+  <div class="row"><h2>Local history</h2><button data-close>Close</button></div>
+  <p id="journalInfo"></p>
+  <div id="journalTabs"><button data-book="equipment">Equipment</button><button data-book="flights">Ships</button><button data-book="injuries">Injuries</button></div>
+  <div class="scroll" id="journalRows"></div>
+</dialog>
+<dialog id="gestures" aria-label="Emotes">
+  <div id="wheel"></div>
+  <div class="wheelCenter">
+    <h2>Emotes</h2>
+    <div><button id="prevEmotes" aria-label="Previous emotes">‹</button><span id="wheelPage"></span><button id="nextEmotes" aria-label="Next emotes">›</button></div>
+    <button data-close>Close</button>
+  </div>
+</dialog>
+<dialog id="palette">
+  <div class="row"><h2>Game actions</h2><button id="inspect">Inspect game</button><button data-close>Back</button></div>
+  <div class="fields"><select id="category" aria-label="Command group"></select><input id="filter" type="search" placeholder="Find an action" aria-label="Find an action"></div>
+  <p id="actionInfo"></p><div id="commandList" class="scroll"></div>
+  <button id="enable" hidden>Connection settings</button>
+</dialog>
+<dialog id="inventory">
+  <div class="row"><h2>Game interface</h2><button id="rescan">Refresh</button><button data-close>Back</button></div>
+  <div class="fields"><select id="inventoryKind" aria-label="Inventory view"><option value="actions">Reported actions</option><option value="points">Telemetry fields</option></select><input id="query" type="search" placeholder="Filter by name or category"></div>
+  <p id="totals"></p><div class="scroll" id="entries"></div>
+</dialog>
+<dialog id="confirmAction">
+  <h2 id="question"></h2><p id="effect"></p>
+  <div class="row"><button data-close autofocus>Cancel</button><button id="confirmToggle">Confirm</button></div>
+</dialog>
+<dialog id="chooser"><div class="row"><h2>All screens</h2><label class="check"><input type="checkbox" id="separate">Open in a separate window</label><button data-close>Back</button></div><div id="choices"></div></dialog>
+<dialog id="instrument">
+  <div class="row"><h2>Select display</h2><label class="check"><input id="separateInstrument" type="checkbox">Open in a separate window</label><button data-close>Back</button></div>
+  <div id="instruments"></div>
+</dialog>
+<dialog id="blueprintView" aria-labelledby="blueprintTitle">
+  <div class="row"><h2 id="blueprintTitle">Blueprint catalog</h2><button id="wikiUpdate">Update database</button><button data-close autofocus>Close</button></div>
+  <p id="wikiVersion" class="caution"></p>
+  <div class="catalogGrid">
+    <section><input type="search" id="wikiSearch" placeholder="Search items, types or materials" aria-label="Search blueprints">
+      <div class="scroll" id="wikiRows"></div>
+    </section>
+    <section><div class="scroll" id="wikiRecipe"></div><button id="wikiTrack" class="primary" disabled>Review &amp; track</button></section>
+  </div>
+  <p id="wikiStatus" role="status"></p>
+</dialog>
+<dialog id="refineryView" aria-labelledby="refineryTitle">
+  <div class="row"><h2 id="refineryTitle">Refinery manager</h2><button data-close>Close</button></div>
+  <section id="orderList"></section>
+</dialog>
+<dialog id="entry"><h2 id="entryTitle"></h2><div id="inputs" class="fields"></div><div id="orderTotals" hidden></div><p id="entryError"></p><div class="row"><button data-close>Cancel</button><button id="record" class="primary">Save</button></div></dialog>
+<footer><span id="status"></span><strong id="flightWarning" role="status" hidden></strong><div id="annunciators"></div><button id="refineryReady" aria-live="polite" hidden></button><div id="summary"></div><span id="stats"></span><time></time></footer>
+<dialog id="link">
+  <h2>Game telemetry</h2>
+  <p>In Star Citizen, open Options → Comms, FOIP, VR &amp; Head Tracking. Set Game Telemetry to Yes and Local Services Access to Local Only.</p>
+  <label>Game telemetry passphrase<input id="phrase" type="password" maxlength="128" autocomplete="off" placeholder="Paste from the game"></label>
+  <label class="check"><input type="checkbox" id="remember" checked>Remember on this PC · encrypted for this Windows account</label>
+  <label class="check"><input type="checkbox" id="controls">Enable game buttons</label>
+  <fieldset id="keyboardOptions">
+    <legend>Use a key when the SDK has no action</legend>
+    <label class="check"><input type="checkbox" id="useKeys">Decoy and Noise</label>
+    <label class="check"><input type="checkbox" id="usePowerKeys">Power priorities</label>
+  </fieldset>
+  <label class="check"><input type="checkbox" id="logOpt">Read my local LIVE Game.log for equipment, injuries and ship events</label>
+  <p>Optional. Matches your SDK handle and keeps recent entries in memory. No uploads. Log entries can be incomplete. This choice is saved on this PC.</p>
+  <details id="fallback"><summary>Decoy and Noise key bindings</summary>
+    <p>Used only when the SDK omits a launch action. Each tap sends one key to the foreground game. Close chat first.</p>
+    <p class="bindingSource"></p>
+    <div class="fields"><label>Decoy<select id="decoyKey"></select></label><label>Noise<select id="noiseKey"></select></label></div>
+  </details>
+  <details id="powerFallback"><summary>MFD power keys</summary>
+    <p>SDK commands take priority. For manual entries, use only a dedicated single tap assigned in game. The dashboard cannot send holds or modifiers. Close chat first.</p>
+    <p class="bindingSource"></p>
+    <div class="fields" id="powerBindings"></div>
+  </details>
+  <p>Saved links remember game buttons. Key preferences stay on this PC. Leave the passphrase blank to reuse a saved link. Buttons need Game Telemetry Actions.</p>
+  <p id="linkInfo"></p>
+  <div class="row"><button id="forget" hidden>Forget link</button><button data-close>Cancel</button><button id="demo">Use demo</button><button class="primary" id="live">Connect</button></div>
+</dialog>
+<dialog id="forgetLink"><h2>Forget saved link?</h2><p>This deletes the encrypted telemetry passphrase saved by Vector Cockpit for this Windows account. Your current connection and game settings stay unchanged.</p><div class="row"><button data-close autofocus>Cancel</button><button id="forgetYes">Forget passphrase</button></div></dialog>
+<dialog id="deckDialog">
+  <h2 id="deckName"></h2>
+  <p>Edit panels changes only the selected Controls layout. Switching keeps both layouts and leaves game permissions unchanged.</p>
+  <div class="row"><button data-close>Back</button><button id="deckSwitch" class="primary"></button></div>
+</dialog>
+<dialog id="settings">
+  <h2>Display settings</h2>
+  <div class="fields">
+    <label>Callsign<input id="name" maxlength="18"></label>
+    <label>Typeface<select id="font"><option>Bahnschrift</option><option>Segoe UI</option><option>Consolas</option></select></label>
+    <label>Accent<input type="color" id="accent"></label>
+    <label>Background<input type="color" id="base"></label>
+  </div>
+  <label class="check"><input type="checkbox" id="voice">Speak live ship warnings with the local Windows voice</label>
+  <label class="check"><input type="checkbox" id="restoreWindows">Reopen pop-outs at launch</label>
+  <label>Landing fuel reminder<select id="serviceFuel"><option value="10">10% or less</option><option value="20">20% or less</option><option value="25">25% or less</option><option value="35">35% or less</option><option value="50">50% or less</option></select></label>
+  <h3>Tabs</h3><div id="pages"></div>
+  <div class="row"><button id="newTab">+ New tab</button><button data-close>Cancel</button><button class="primary" id="saveStyle">Apply</button></div>
+</dialog>
+<dialog id="panel">
+  <h2>Panel editor</h2>
+  <div class="fields">
+    <label>Widget<select id="kind"></select></label>
+    <label>Label<input id="label" maxlength="24" placeholder="Automatic"></label>
+    <label id="actionLabel">Command<select id="command"></select></label>
+    <label id="holdLabel" hidden>Press duration<select id="hold"><option value="0">Tap</option><option value="250">250 ms</option><option value="500">500 ms</option><option value="1000">1 second</option><option value="2000">2 seconds</option><option value="5000">5 seconds</option><option value="10000">10 seconds</option></select></label>
+    <label id="displayLabel">Display<select id="format"><option value="number">Number</option><option value="bar">Bar</option><option value="dial">Dial</option></select></label>
+  </div>
+  <div class="fields" id="customFields" hidden></div>
+  <div class="fields four">
+    <label>Column<select id="x"></select></label><label>Row<select id="y"></select></label>
+    <label>Width<select id="w"></select></label><label>Height<select id="h"></select></label>
+  </div>
+  <div id="map"></div>
+  <p id="problem" role="alert"></p>
+  <div class="row"><button id="hide">Hide panel</button><button data-close>Cancel</button><button id="apply" class="primary">Apply</button></div>
+</dialog>
+<dialog id="library"><h2>Panel library</h2><div id="hidden"></div><div class="row"><button data-close>Back</button><button class="primary" id="newPanel">+ New panel</button></div></dialog>
+<div id="toast" role="status"></div>
+</body></html>

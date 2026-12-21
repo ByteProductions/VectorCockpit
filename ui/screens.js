@@ -1,0 +1,295 @@
+'use strict';
+let previousContext=null, pendingContext=null, pendingSince=0, pinned=null;
+function popTab(p){
+  if(!host||pinned||editing)return;
+  if(!p.id){p.id=crypto.randomUUID();save()}
+  send('popout',{id:p.id,label:p.name});
+}
+function tabButton(p,activate){
+  const b=button(p.name,activate);
+  b.classList.toggle('active',p===page);
+  if(host&&!pinned){
+    b.title='Right-click to open in a separate window';
+    b.oncontextmenu=e=>{e.preventDefault();if($('chooser').open)$('chooser').close();popTab(p)};
+  }
+  return b;
+}
+function pinPanel(id){
+  pinned=id;
+  config=readLayout();
+  const display=mfdPages.find(k=>instrumentWindow(k).id===id);
+  document.body.classList.toggle('singleMfd',!!display);
+  page=display?{id,name:instrumentWindow(display).label,items:[{kind:'mfd',display,x:1,y:1,w:12,h:4,solo:true}]}:
+    config.pages.find(p=>p.id===id);
+  if(!page){send('close');return false}
+  for(const k of ['browse','auto','edit','style'])$(k).hidden=true;
+  $('connect').disabled=true;
+  $('connect').title='Connection managed in the main window';
+  return true;
+}
+function selectPage(next){
+  if(next.id==='flight'&&page!==next)doorSample=null;
+  page=next;
+  render();
+}
+function followContext(){
+  if(pinned||mode!=='Live'||!config.auto||editing||document.querySelector('dialog[open],.workbench input:focus')||
+     !data.context||previousContext===data.context){
+    pendingContext=null;
+    return;
+  }
+  // Follow the first live frame immediately. Wait out brief transitional states during seat animations.
+  if(previousContext!==null){
+    if(pendingContext!==data.context){pendingContext=data.context;pendingSince=performance.now()}
+    if(performance.now()-pendingSince<350)return;
+  }
+  pendingContext=null;
+  previousContext=data.context;
+  const next=config.pages.find(p=>p.id===data.context&&!p.hidden);
+  if(next&&page!==next)selectPage(next);
+}
+function initScreens(){
+  $('browse').onclick=()=>{
+    $('separate').checked=false;
+    $('separate').parentElement.hidden=!host||editing;
+    $('choices').replaceChildren(...config.pages.filter(p=>!p.hidden).map(p=>{
+      return tabButton(p,()=>{$('chooser').close();if($('separate').checked)popTab(p);else selectPage(p)});
+    }));
+    show('chooser');
+  };
+  $('auto').onclick=()=>{config.auto=!config.auto;previousContext=null;save();followContext()};
+}
+function readLayout(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)??localStorage.getItem('edge-systems.layout.v2'));
+    if(saved?.pages?.some(p=>!p.hidden)){
+      if(saved.name==='EDGE SYSTEMS')saved.name=defaults.name;
+      const controls=saved.pages.find(p=>p.id==='controls');
+      if(controls&&!controls.items.length)controls.items=starterKeys();
+      return saved;
+    }
+    const old=JSON.parse(localStorage.getItem('edge-systems.layout.v1'));
+    if(old?.pages?.some(p=>!p.hidden)){
+      if(old.name==='EDGE SYSTEMS')old.name=defaults.name;
+      // Legacy pages had no IDs. Do not guess which renamed or custom tab belongs to a context.
+      for(const p of old.pages){
+        p.id=defaults.pages.find(d=>d.name===p.name)?.id;
+        if(p.id==='controls'&&!p.items.length)p.items=starterKeys();
+        if(p.id==='foot'){
+          if(JSON.stringify(p.items)===originalFoot)p.items=structuredClone(defaults.pages[1].items);
+          else {p.id='custom-foot';p.name='My On Foot'}
+        }
+      }
+      for(const p of defaults.pages)if(!old.pages.some(o=>o.id===p.id))old.pages.push(structuredClone(p));
+      return old;
+    }
+  }catch{}
+  return structuredClone(defaults);
+}
+
+let originalFoot;
+function installScreens(){
+  Object.assign(fields,{
+    doors:['Doors'],locks:['Locks'],esp:['ESP'],cruise:['Cruise'],gsafe:['G-safe'],limiter:['Speed limiter'],
+    vehicleType:['Vehicle type'],travel:['Quantum drive'],spool:['Spool','%',100],calibration:['Calibration','%',100],
+    crime:['CrimeStat'],armistice:['Armistice'],jurisdiction:['Jurisdiction'],radiation:['Radiation','rad/s'],
+    stance:['Stance'],role:['Crew role'],seat:['Seat'],balance:['aUEC'],intoxication:['Drug level'],density:['Density','kg/m³'],
+    gravGen:['Gravity'],shieldGen:['Shield gen'],emitters:['Emitters'],proximity:['Proximity'],stability:['Stability'],
+    wind:['Wind comp'],gravityComp:['Gravity comp'],precision:['Precision lines'],lag:['Lag pips'],
+    singlePip:['Single pip'],fadePips:['Fading pips'],magnified:['Magnified UI'],convergence:['Fallback convergence'],
+    advancedHud:['Advanced HUD'],hudLabels:['HUD labels'],flightNight:['Light amplification'],
+    night:['Turret night vision'],preset:['Fire group'],gimbals:['Gimbals locked'],stagger:['Staggered fire'],
+    fps:['Client FPS','fps'],serverFps:['Server FPS','fps'],ping:['Ping','ms'],loss:['Packet loss','%',100],
+    mainMs:['Main thread','ms'],renderMs:['Render','ms'],frameMs:['Frame time','ms'],gpu:['GPU time','ms'],
+    vram:['Video memory','MiB'],budget:['Memory budget','MiB'],hitches:['Server hitches']
+  });
+  for(const [id,w] of Object.entries({...screenWidgets,...toolWidgets}))groups[id]=w.name;
+  groups.mfd='Selectable MFD';
+  Object.assign(demo,{
+    doors:'Closed',locks:'Locked',esp:'On',cruise:'Off',gsafe:'On',limiter:'On',vehicleType:'Spaceship',
+    travel:'Aligning',spool:96,calibration:79,places:['Stanton','ArcCorp','Area18'],jurisdiction:'ArcCorp',
+    crime:0,armistice:'Off',radiation:0,faces:[93,65,78,92],alerts:[1,1,1,1,1,1,1,1,3,1],
+    stance:'OnFoot',role:'Pilot',seat:'Flight',balance:138600,intoxication:0,density:0.36,
+    gravGen:'On',shieldGen:'On',emitters:'On',proximity:'On',stability:'On',wind:'Off',gravityComp:'On',precision:'Off',lag:'On',
+    preset:'Group 1',gimbals:'Off',stagger:'On',night:'Off',
+    singlePip:'Off',fadePips:'On',magnified:'Off',convergence:'On',advancedHud:'On',hudLabels:'On',flightNight:'Off',
+    armament:['Laser repeater','Laser repeater','Ballistic cannon','Distortion cannon'].map((name,i)=>({name,selected:i<2,ready:i<3,powered:true})),
+    pods:[{name:'Decoy',count:24},{name:'Noise',count:6}],
+    events:[{time:'09:42:08',name:'ActorEnterSeat'},{time:'09:38:54',name:'ActorSpawn'}].reverse(),
+    contract:{title:'Priority delivery',giver:'Local dispatch',objective:'Deliver the cargo to the receiving station on Hurston.',done:2,total:3},
+    fps:94,serverFps:28,ping:32,loss:0,mainMs:8.7,renderMs:5.9,frameMs:10.6,gpu:9.1,vram:9271,budget:15360,hitches:2,debugEnabled:true
+  });
+  const [flight,foot,systems,controls]=defaults.pages;
+  controls.items=starterKeys();
+  [flight.id,foot.id,systems.id,controls.id]=['flight','foot','systems','controls'];
+  const screen=(id,name,...items)=>({id,name,items});
+  const column=(kind,x,w=4)=>panel(kind,x,1,w,4);
+  originalFoot=JSON.stringify(foot.items);
+  foot.items=[column('personal',1,3),...['oxygen','temperature','water','food','air','outside','pressure','gravity','radiation','jurisdiction']
+    .map((kind,i)=>panel(kind,[4,6,8,10,11,4,6,8,9,11][i],1+Math.floor(i/5),i===3||i===7?1:2)),
+    panel('condition',4,3,3,2),panel('events',7,3,3,2),panel('brief',10,3,3,2)];
+  const readings=(label,x,y,w,h,...names)=>({...panel('custom',x,y,w,h),label,readings:names});
+  defaults.pages=[flight,foot,
+    screen('ground','Ground',panel('drive',1,1,4,2),panel('heading',5,1,2,2),panel('gforce',7,1,2,2),
+      panel('fuel',9,1,4,2),readings('Vehicle',1,3,4,2,'vehicleType','hull','doors','locks'),
+      panel('suit',5,3,4,2),readings('Conditions',9,3,4,2,'outside','gravity','air','pressure')),
+    screen('mfd','MFD',...['defence','systems','assists','loadout'].map((display,i)=>({...column('mfd',1+3*i,3),display}))),
+    systems,
+    screen('weapons','Weapons',column('loadout',1,5),column('defence',6,3),panel('pods',9,1,4,2),
+      readings('Fire control',9,3,4,2,'preset','gimbals','stagger','night')),
+    screen('nav','Navigation',column('route',1),panel('jump',5,1,4,2),panel('fuel',5,3,4,2),column('position',9)),
+    screen('contracts','Contracts',column('mission',1,5),column('position',6),column('events',10,3)),
+    screen('alerts','Alerts',column('warnings',1,5),column('defence',6,3),column('events',9)),
+    screen('mining','Mining',column('scan',1),column('fracture',5),column('refinery',9)),
+    screen('blueprints','Blueprints',column('recipes',1),column('materials',5),column('refinery',9)),
+    screen('keybinds','Keybinds',column('bindings',1,12)),
+    screen('social','Social',column('crew',1,7),column('position',8,5)),
+    screen('org','Org',column('operations',1,7),column('crew',8,5)),
+    screen('performance','Performance',column('timings',1),column('network',5),column('memory',9)),
+    controls];
+}
+const empty=text=>'<div class="empty">'+escapeText(text)+'</div>';
+const pair=(label,value,style='')=>'<div class="pair"><span>'+escapeText(label)+'</span><b class="'+style+'">'+escapeText(value??'—')+'</b></div>';
+const stack=rows=>'<div class="bars">'+rows.join('')+'</div>';
+const list=rows=>'<div class="scroll">'+rows.join('')+'</div>';
+function instruments(names){
+  return stack(names.map(k=>controlRow(k,fields[k][0],data[k]==null?'—':(k==='stance'?suitHud.stance()||'—':typeof data[k]==='number'?metric(k):data[k])+(fields[k][1]?' '+fields[k][1]:''))));
+}
+const metric=(k)=>data[k]==null?'—':Number(data[k].toFixed(2)).toLocaleString('en-US');
+function performancePanel(names){
+  if(!data.debugEnabled)return empty('Enable Game Telemetry Debug Info in Star Citizen to see this display.');
+  return stack(names.map(k=>pair(fields[k][0],metric(k)+' '+(data[k]!=null?fields[k][1]||'':''))));
+}
+function defence(){
+  if(data.hull==null&&data.shields==null&&!data.faces?.length)return empty('No vehicle integrity data');
+  const names=data.faces?.length===1?['Bubble']:['Front','Rear','Left','Right'];
+  return shieldScope()+'<div class="integrity">'+bar('hull')+bar('shields')+'</div><div class="shieldFaces">'+
+    (data.faces||[]).map((n,i)=>'<div>'+pair(names[i]||'Face '+(i+1),fmt(n)+'%',levelTone(n))+track(n,true,levelTone(n))+'</div>').join('')+'</div>';
+}
+function loadout(){
+  if(!data.armament?.length)return empty('No weapon controls reported');
+  return '<div class="caption">'+fmt(data.preset)+'</div>'+list(data.armament.map((w,i)=>
+    '<div class="weapon"><small>'+String(i+1).padStart(2,'0')+' · '+(w.selected?'In group':'Standby')+'</small>'+
+    pair(w.name,w.ready?'Ready':w.powered?'Blocked':'Off',w.ready?'ok':'caution')+'</div>'));
+}
+function route(){
+  if(!data.travel&&!data.destination)return empty('No quantum drive data');
+  return '<div class="caption">'+fmt(data.travel)+'</div><strong class="feature">'+fmt(data.destination||'No destination')+'</strong>'+
+    stack([pair('Remaining',data.distance==null?'—':metric('distance')+' km'),pair('ETA',data.eta==null?'—':metric('eta')+' s'),bar('quantum')]);
+}
+function position(){
+  return '<div class="caption">Location hierarchy</div><strong class="feature">'+
+    (data.places||[]).map(escapeText).join(' / ')+(data.places?.length?'':fmt(data.location))+'</strong>'+
+    instruments(['jurisdiction','armistice','crime']);
+}
+function mission(){
+  const c=data.contract;
+  if(!c)return empty('Track a contract in the game to see its current objective here.');
+  return '<div class="scroll"><div class="caption">'+fmt(c.giver)+'</div><strong class="feature">'+fmt(c.title)+'</strong>'+
+    '<p>'+fmt(c.objective||'No active objective')+'</p></div><div>'+pair('Objectives',c.done+' / '+c.total)+track(c.total?100*c.done/c.total:0)+'</div>'+
+    (c.ends?pair('Deadline',new Date(c.ends).toLocaleString()):'');
+}
+function warnings(){
+  const names=['Power','Weapons','Thrusters','Shields','Cooling','Quantum','Radar','Proximity','Hit','Missile'];
+  if(!data.alerts)return empty('No vehicle warning panel available');
+  return '<div class="warningsGrid">'+data.alerts.map((n,i)=>'<div class="item">'+names[i]+'<b class="'+(n>=5?'danger':n>=3?'caution':n===1?'ok':'off')+'">'+
+    (['—','Nominal','Off','Minor • flash','Minor','Major • flash','Major'][n]||'—')+'</b></div>').join('')+'</div>';
+}
+const screenWidgets={
+  landing:{name:'Landing',size:[3,4],draw:landingPanel},
+  service:{name:'Ship service',size:[3,4],draw:()=>service.display()},
+  comms:{name:'Comms',size:[3,4],draw:()=>commsPanel()},
+  personal:{name:'Personal systems',size:[3,4],draw:()=>suitHud.draw()},
+  condition:{name:'Status',size:[3,2],draw:()=>instruments(['intoxication','stance','balance','crime','armistice'])},
+  brief:{name:'Current objective',size:[3,2],draw:()=>data.contract?list(['<div class="caption">'+fmt(data.contract.title)+'</div>',fmt(data.contract.objective),pair('Progress',data.contract.done+' / '+data.contract.total)]):empty('No tracked contract')},
+  assists:{name:'Flight configuration',size:[3,3],draw:()=>instruments(['coupled','cruise','gsafe','esp','limiter','proximity','stability','wind','gravityComp'])},
+  gunnery:{name:'Weapon configuration',size:[3,3],draw:()=>instruments(['preset','gimbals','stagger','night','precision','lag'])},
+  defence:{name:'Hull & shield faces',size:[3,4],draw:defence},
+  loadout:{name:'Weapon readiness',size:[3,3],draw:loadout},
+  pods:{name:'Countermeasures',size:[3,2],draw:()=>data.pods?.length?list(data.pods.map(p=>controlRow(p.name.toLowerCase(),p.name,p.count))):empty('No countermeasures reported')},
+  route:{name:'Quantum route',size:[3,4],draw:route},
+  jump:{name:'Drive alignment',size:[3,2],draw:()=>stack([bar('spool'),bar('calibration')])},
+  position:{name:'Local space',size:[3,4],draw:position},
+  mission:{name:'Tracked contract',size:[3,4],draw:mission},
+  warnings:{name:'Annunciators',size:[3,4],draw:warnings},
+  events:{name:'Session events',size:[3,2],draw:()=>data.events?.length?list([...data.events].reverse().map(e=>pair(e.name.replace(/^Actor/,'').replace(/([a-z])([A-Z])/g,'$1 $2'),e.time))):empty('No seat or character events this session')},
+  timings:{name:'Frame timing',size:[3,3],draw:()=>performancePanel(['fps','frameMs','mainMs','renderMs','gpu'])},
+  network:{name:'Network & server',size:[3,3],draw:()=>performancePanel(['ping','loss','serverFps','hitches'])},
+  memory:{name:'Video memory',size:[3,3],draw:()=>performancePanel(['vram','budget'])+(data.budget?track(data.vram*100/data.budget,true):'')}
+};
+const mfdPages=['systems','flight','fuel','suit','drive','defence','loadout','pods','route','jump','events','network','assists','gunnery','warnings','condition','comms','service','landing'];
+const mfdNames={systems:'Power management',defence:'Ship status',loadout:'Weapons',assists:'Configuration'};
+function instrumentWindow(k){return {id:'instrument:'+k,label:mfdNames[k]||groups[k]}}
+function openInstrument(k){
+  if(!host||editing||!mfdPages.includes(k)||pinned?.startsWith('instrument:'))return;
+  if(pinned)send('instrument',{display:k});
+  else send('popout',instrumentWindow(k));
+}
+function instrumentShortcut(b,k){
+  if(!host||editing)return;
+  b.title='Right-click to open this display separately';
+  b.oncontextmenu=e=>{e.preventDefault();if($('instrument').open)$('instrument').close();openInstrument(k)};
+}
+function mfdContent(p){
+  const body='<div class="mfdBody">'+vector.display(p)+'</div>';
+  if(p.solo)return body;
+  return body+'<button aria-label="Change display">'+
+    escapeText(mfdNames[p.display]||groups[p.display]||'Change display')+' ▾</button>'+
+    '<button class="mfdPrev" aria-label="Previous display">‹</button><button class="mfdNext" aria-label="Next display">›</button>';
+}
+function stepMfd(p,step){
+  p.display=mfdPages[(mfdPages.indexOf(p.display||'systems')+step+mfdPages.length)%mfdPages.length];
+  if(pinned)render();else save();
+}
+const tuning=new WeakMap();
+const settingsRows={
+  Flight:['coupled','cruise','gsafe','esp','limiter','proximity','stability','wind','gravityComp'],
+  Weapons:['gimbals','stagger','lag','precision','singlePip','fadePips','convergence','magnified'],
+  HUD:['advancedHud','hudLabels','flightNight','night']
+};
+function mfdSettings(p){
+  const section=tuning.get(p)||'Flight';
+  const tabs=Object.keys(settingsRows).map(name=>'<button data-tune="'+name+'" aria-pressed="'+(name===section)+'">'+name+'</button>').join('');
+  const options=settingsRows[section].map(k=>{
+    const label=fields[k][0],available=controlName(k),state=data[k],tag=available?'button':'div';
+    return '<'+tag+' class="pair '+(available?'interactive" data-control="'+k+'"':'"')+'><span>'+label+'</span><b>'+
+      fmt(state)+(state==null?'':'<i class="switchLamp '+(state==='On'?'lit':'')+'"></i>')+'</b></'+tag+'>';
+  }).join('');
+  return '<div class="title">'+vector.icon('esp')+'Control settings</div><div class="tuneTabs">'+tabs+'</div><div class="tuneList">'+options+'</div>';
+}
+function mfdShip(){
+  if(data.hull==null&&data.shields==null&&!data.faces?.length)return empty('No vehicle integrity data');
+  const gauge=(k,label)=>'<div class="sideGauge '+readingTone(k)+'"><b>'+metric(k)+(data[k]==null?'':'%')+
+    '</b><div><i style="height:'+pct(data[k])+'%"></i></div>'+label+'</div>';
+  const ready=data.armament?.length?data.armament.filter(w=>w.ready).length+' / '+data.armament.length:'—';
+  const faces=(data.faces||[]).map((n,i)=>'<span class="'+levelTone(n)+'">'+
+    (data.faces.length===1?'All':['Fwd','Aft','Port','Stbd'][i])+' '+fmt(n)+'%</span>').join('');
+  return '<div class="title">'+vector.icon('shields')+'Integrity <small>Weapons ready '+ready+'</small>'+
+    '<button class="shipView" aria-label="Switch ship view">'+(followShip?'Follow':'Top')+' ⇄</button></div>'+
+    '<div class="shipReadouts">'+pair('Gimbals',data.gimbals==null?'—':data.gimbals==='On'?'Fixed':'Free')+pair('Group',data.preset||'—')+'</div>'+
+    '<div class="statusScope">'+gauge('hydrogen','H₂')+shieldScope(followShip)+gauge('quantum','QT')+'</div>'+
+    '<div class="integrity">'+bar('hull')+bar('shields')+'</div><div class="sectorLine">'+faces+'</div>';
+}
+function mfdBody(p){
+  if(!p.display||p.display==='systems')return powerPanel();
+  if(p.display==='defence')return mfdShip();
+  if(p.display==='assists')return mfdSettings(p);
+  if(p.display==='loadout')return '<div class="title">'+vector.icon('weapons')+'Weapon readiness</div>'+
+    '<div class="weaponModes">'+instruments(['gimbals','stagger'])+'</div>'+loadout()+counterBar();
+  return content({kind:p.display});
+}
+function chooseInstrument(p){
+  $('separateInstrument').checked=false;
+  $('separateInstrument').parentElement.hidden=!host;
+  $('instruments').replaceChildren(...mfdPages.map(k=>{
+    const b=button(instrumentWindow(k).label,()=>{
+      $('instrument').close();
+      if($('separateInstrument').checked)return openInstrument(k);
+      p.display=k;
+      if(pinned)render();else save();
+    });
+    instrumentShortcut(b,k);
+    b.classList.toggle('selected',p.display===k);return b;
+  }));
+  show('instrument');
+}

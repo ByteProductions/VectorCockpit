@@ -1,0 +1,47 @@
+.personal .title{font-size:min(.87rem,4.6cqw,5.3cqh)}
+.suitLine,.suitBody,.suitKeys,.pulseBlock{display:flex;align-items:center}
+.suitLine{justify-content:space-between;text-transform:uppercase;letter-spacing:.08em;font-size:min(.8rem,4cqw,5cqh);color:var(--a);gap:.4rem}
+.suitLine span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.suitLine b{font-weight:500;flex:none;border:var(--stroke);padding:.14rem .45rem}
+.suitBody{min-height:0;flex:1;justify-content:space-between;position:relative;color:var(--a);background:radial-gradient(ellipse at 50% 50%,color-mix(in srgb,currentColor 9%,transparent),transparent 73%)}
+.suitBody:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.075;background:linear-gradient(currentColor 1px,transparent 1px),linear-gradient(90deg,currentColor 1px,transparent 1px);background-size:6cqw 6cqw;mask-image:radial-gradient(ellipse,#000 24%,transparent 74%)}
+.suitArt{width:55%;height:100%;overflow:visible;filter:drop-shadow(0 0 .17rem color-mix(in srgb,currentColor 40%,transparent))}
+.plates{fill:color-mix(in srgb,currentColor 13%,var(--bg))}
+.plates .plate{fill:color-mix(in srgb,currentColor 40%,var(--bg))}
+.orbit{transform-origin:0 116px;opacity:.5;animation:sweepSuit 30s linear infinite}
+.heartHalo{transform-origin:11px 61px;opacity:0}
+.beating .heartHalo{animation:heartbeat var(--beat) ease-out infinite}
+.pulseBlock{flex-direction:column;width:21%;gap:.4cqh;letter-spacing:.08em;font-size:min(.72rem,3.35cqw)}
+.pulseBlock b{font-size:3.2em;line-height:1.08;font-weight:500}
+.pulseIcon{width:7cqw;height:7cqw;fill:none;stroke:currentColor;stroke-width:1.6}
+.beating .pulseIcon{animation:suitBeat var(--beat) ease-out infinite;fill:color-mix(in srgb,currentColor 30%,transparent)}
+.trend{width:100%;height:10cqh;color:var(--a);margin-top:1rem;background:repeating-linear-gradient(transparent 0 31%,var(--line) 32% 33%)}
+.trend:has([points=""]){display:none}
+.sampleNote{color:var(--muted);text-transform:uppercase;font-size:.9em;white-space:nowrap}
+.suitKeys{flex-direction:column;gap:1.2cqh;width:24%;height:78%}
+.suitKeys button{width:100%;flex:1;min-height:0;flex-direction:column;gap:.55cqh;padding:0;font-size:min(.72rem,3cqw,4.2cqh);letter-spacing:.045em}
+.suitKeys .ic{width:min(7cqw,9cqh);height:min(7cqw,9cqh);color:var(--a)}
+.suitHealth .pair{font-size:min(.92rem,4.8cqw,5.7cqh)}
+@keyframes sweepSuit{to{transform:rotate(360deg)}}
+@keyframes heartbeat{0%{transform:scale(.25);opacity:.62}60%,100%{transform:scale(1.4);opacity:0}}
+@keyframes suitBeat{0%,35%,100%{transform:scale(.96)}12%{transform:scale(1.14)}}
+@media(prefers-reduced-motion:reduce){.orbit,.beating .heartHalo,.beating .pulseIcon{animation:none}}
+#gestures{padding:0;height:92vh;width:min(135vh,96vw);background:radial-gradient(ellipse,color-mix(in srgb,var(--a) 14%,var(--bg)),var(--bg) 70%);overflow:hidden}
+#wheel{position:absolute;inset:0}
+#wheel:before{content:"";position:absolute;inset:11% 13%;border-radius:50%;border:var(--stroke);outline:1px dashed var(--line);outline-offset:-1rem}
+#wheel button,.wheelCenter{position:absolute;transform:translate(-50%,-50%);width:24%;font-size:min(3.25vh,2.3vw);padding:0}
+#wheel button{height:16%;background:color-mix(in srgb,var(--a) 12%,var(--bg));border-left:.18rem solid var(--a);white-space:normal;overflow-wrap:anywhere}
+#wheel button:active{background:var(--a);color:var(--bg)}
+.wheelCenter{left:50%;top:50%;text-align:center;width:26%}
+.wheelCenter>div{display:flex;align-items:center;justify-content:space-between}
+.wheelCenter h2{font-size:1.24em}
+.wheelCenter button{height:9vh;font-size:1em;padding:0;width:28%}
+.wheelCenter [data-close]{margin-top:1.6vh;width:100%}
+#journalButton{color:var(--a)}
+#journalView{width:min(59rem,94vw)}
+#journalView .row{justify-content:space-between;margin:0}
+#journalTabs{display:flex;gap:.5rem;margin-bottom:.6rem}
+#journalTabs button{flex:1}
+#journalRows{max-height:55vh}
+#journalRows .pair span{flex:none}
+#journalRows .pair b{overflow-wrap:anywhere;text-align:right}
