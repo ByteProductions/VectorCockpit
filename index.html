@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; frame-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Vector Cockpit · Interactive demo</title>
+  <link rel="stylesheet" href="tour.css">
+  <script defer src="tour.js"></script>
+</head>
+<body>
+  <header>
+    <h1><svg viewBox="0 0 56 42" aria-hidden="true"><path d="M1 4h13l14 21L42 4h13L28 41zM20 4h16l-8 13z"/></svg>Vector Cockpit</h1>
+    <span>Interactive demo</span>
+    <a class="download" href="https://github.com/ByteProductions/VectorCockpit/releases/latest">Download for Windows ↓</a>
+  </header>
+  <main>
+    <nav aria-label="Simulated scenarios">
+      <button data-scene="flight" aria-pressed="true">Flight</button>
+      <button data-scene="alert">Missile alert</button>
+      <button data-scene="landing">Approach</button>
+      <button data-scene="mfd">Power &amp; MFDs</button>
+      <button data-scene="foot">On foot</button>
+      <button data-scene="mining">Mining</button>
+      <button id="reset">↻ Reset demo</button>
+    </nav>
+    <div class="display">
+      <iframe src="cockpit.html" title="Vector Cockpit simulated dashboard" allowfullscreen></iframe>
+    </div>
+    <p id="hint" aria-live="polite">Try the gear, lights or VTOL switches. Open Screens to explore all 16 displays.</p>
+  </main>
+  <footer>
+    <span>Simulated data only · No game connection · Refresh to reset</span>
+    <a href="https://github.com/ByteProductions/VectorCockpit">View on GitHub ↗</a>
+  </footer>
+  <small>Developed and tested with help from OpenAI Codex. Neither RSI nor Cloud Imperium Games endorses or supports this unofficial companion.</small>
+</body>
+</html>
