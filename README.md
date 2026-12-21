@@ -1,7 +1,12 @@
 <h1 align="center"><img src="docs/vector-cockpit.svg" width="100%" alt="Vector Cockpit — Star Citizen telemetry and touch controls by ByteProductions"></h1>
 
 <p align="center">
-  <strong>Keep the game on your main screen and your instruments within reach.</strong><br>
+  <strong>Vector Cockpit v1.0.0 is our first public release.</strong><br>
+  We’re still adding features and refining the dashboard. <a href="https://github.com/ByteProductions/VectorCockpit/issues">Tell us what you’d like to see next.</a>
+</p>
+
+<p align="center">
+  Keep the game on your main screen and your instruments within reach.<br>
   Built for the CORSAIR XENEON EDGE. Works with a mouse on any Windows display.
 </p>
 
