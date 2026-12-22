@@ -18,10 +18,12 @@ function footerStatus(){
   }).join(''):'';
   if(lamps.last!==html){lamps.innerHTML=html;lamps.last=html}
   if(walking&&!editing)$('summary').textContent=[data.location,suitHud.stance()].filter(Boolean).join(' / ');
-  const stats=[walking?'':data.role,walking?'':data.seat,data.fps==null?'':metric('fps')+' FPS',data.ping==null?'':metric('ping')+' ms'].filter(Boolean);
+  const roverDemo=mode==='Demo'&&page.id==='ground'&&$('grid').classList.contains('vectorGround');
+  if(roverDemo)$('summary').textContent=[data.location,'RSI Ursa Rover'].filter(Boolean).join(' / ');
+  const stats=[walking?'':roverDemo?'Driver':data.role,walking||roverDemo?'':data.seat,data.fps==null?'':metric('fps')+' FPS',data.ping==null?'':metric('ping')+' ms'].filter(Boolean);
   $('stats').textContent=editing?'':stats.join('  ·  ')+'   /   '+Math.floor((Date.now()-start)/60000)+' min';
 }
-function shieldScope(follow=false){
+function shieldScope(follow=false,diagram=null){
   const levels=data.faces||[];
   // SDK order is front, back, left, right. Screen angles start at three o'clock.
   const angles=({1:[-90],2:[-90,90],4:[-90,90,180,0]})[levels.length]||[];
@@ -32,11 +34,13 @@ function shieldScope(follow=false){
     const gauge=(color,amount,width)=>'<circle cx="160" cy="118" r="109" pathLength="360" stroke="'+color+
       '" stroke-width="'+width+'" transform="rotate('+(center-amount/2)+' 160 118)" stroke-dasharray="'+amount+' 360"/>';
     return '<g class="shieldArc" data-face="'+(angles.length===1?'bubble':['front','back','left','right'][i])+'">'+
-      gauge(n===0?'#983846':'#2a4454',span,8)+(n?gauge(hue,span*n/100,8):'')+'</g>';
+      gauge(n===0&&!navShieldsOff()?'#983846':'#2a4454',span,8)+(n?gauge(hue,span*n/100,8):'')+'</g>';
   }).join('');
-  const profile=fleet.lookup(data.ship);
+  const profile=diagram==null?fleet.lookup(data.ship):null;
   let model;
-  if(!profile){
+  if(diagram!=null){
+    model=diagram;
+  }else if(!profile){
     model='<text x="160" y="121" fill="currentColor" stroke="none" font-size="11" text-anchor="middle">'+
       (data.ship?'Diagram unavailable':'No vehicle')+'</text>';
   }else if(follow){
@@ -51,7 +55,7 @@ function shieldScope(follow=false){
 function shipHud(){
   const route=data.destination?'<div class="routeLine">'+pair(data.destination,data.eta==null?'—':metric('eta')+' s')+
     '<div class="sub">'+fmt(data.travel)+'  ·  '+metric('distance')+' km  ·  QT <span class="'+readingTone('quantum')+'">'+metric('quantum')+'%</span></div></div>':'';
-  const faces=(data.faces||[]).map((n,i)=>'<span class="'+levelTone(n)+'">'+
+  const faces=(data.faces||[]).map((n,i)=>'<span class="'+shieldTone(n)+'">'+
     (data.faces.length===1?'ALL':['F','B','L','R'][i])+' '+fmt(n)+'%</span>').join(' ');
   return counterBar()+route+'<div class="shipAccess"><span class="sub">Gear<br>'+fmt(data.gear)+'</span>'+doorControls()+'</div>'+
     shieldScope(followShip)+'<div class="name">'+fmt(data.ship)+'</div><div class="maker">'+fmt(data.maker)+'</div>'+

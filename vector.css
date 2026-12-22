@@ -262,7 +262,35 @@ button.lever.lit:after{background:var(--a);box-shadow:0 0 .36rem var(--a)}
 }
 .vectorFlight .vScope .shieldArc{filter:none}
 .vectorFlight .vScope .shieldArc circle{stroke-width:6}
+#grid.vectorGround{grid-template-rows:minmax(0,36fr) minmax(0,33fr) minmax(0,11fr) minmax(0,20fr);text-transform:uppercase;letter-spacing:.06em;gap:.45rem .9rem}
+.vectorGround article{background:none;border:none;padding:.35rem 0;gap:.38rem}
+.vectorGround article:after,.vectorGround article:before{display:none}
+.vectorGround :is(.gTerrain,.gTask,.gStatus){border-top:var(--stroke)}
+.vectorGround .gScope{padding:0}
+.gScope .vScope{position:absolute;inset:0;background:radial-gradient(ellipse,#19688635,transparent 70%)}
+.gScope .scope,.gScope .marks{left:0}
+.gScope .shieldArc circle{stroke-width:6}
+.gName{position:absolute;bottom:0;left:0;right:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--a);font-size:.84rem;letter-spacing:.14em}
+.gDrive strong{font-size:min(4.6rem,42cqh,16cqw);line-height:1.05;font-weight:500;letter-spacing:-.04em}
+.gDrive strong small{font-size:1.2rem;margin-left:.5rem;color:var(--a);text-transform:none}
+.gLine,.vectorGround .gStatus{justify-content:space-between;align-items:center;color:var(--muted);font-size:.82rem;display:flex;flex-direction:row;gap:.4rem}
+.gLine{margin-top:auto;flex-wrap:wrap}
+.gLine b,.gStatus b{color:var(--ink)}
+.gPlace{font-size:min(1.65rem,22cqh);letter-spacing:.02em;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gTerrain .gLine{display:grid;grid-template-columns:1fr 1fr;gap:.32rem}
+.gTerrain .gLine span{display:flex;justify-content:space-between;gap:.3rem;border-left:var(--stroke);padding-left:.42rem;font-size:min(.81rem,2.8cqw)}
+.gTerrain .gLine b{white-space:nowrap;text-transform:none}
+.gArms .scroll>.pair{padding:.5rem 0}
+.gTask .scroll{font-size:.91rem;line-height:1.4}
+.vectorGround .gKeys{padding:0}
+.gKeys .vKeys{inset:0;height:auto;grid-template-columns:repeat(7,minmax(0,1fr))}
+.gKeys .doorControls{width:100%;grid-column:span 2;gap:.52rem}
+.gKeys .doorControls button{font-size:.88rem;gap:.2rem}
+.gKeys .doorControls button b{font-size:.78rem;color:var(--muted)}
+.gKeys .doorControls button b.caution{color:var(--warn)}
+.gKeys .lever{font-size:.96rem;padding:0 .85rem;gap:.72rem}
 :root{--levelLow:#ffd84d;--levelCritical:#ff6a75}
+#grid .shieldStandby{color:var(--muted)}
 :is(#grid,#mfdStrip) .levelLow,#grid .read .levelLow+small{color:var(--levelLow)}
 :is(#grid,#mfdStrip) .levelCritical,#grid .read .levelCritical+small{color:var(--levelCritical)}
 #grid .track :is(.levelLow,.levelCritical){background:currentColor}

@@ -14,7 +14,7 @@ function flightMonitor(){
     const id=JSON.stringify([s.ship,s.seat,s.mode]);
     if(last&&(last.id!==id||now-last.at>1000))reset();
     const faces=s.faces||[];
-    const powered=s.power!=='Off'&&s.shieldGen!=='Off'&&s.emitters!=='Off'&&s.travel!=='Traveling'&&s.travel!=='Aligning';
+    const powered=s.power!=='Off'&&s.shieldGen!=='Off'&&s.emitters!=='Off'&&!navShieldsOff(s)&&s.travel!=='Traveling'&&s.travel!=='Aligning';
     const falling=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&a>b;
     if(!powered||last?.faces.length!==faces.length){
       for(const k of changes.keys())if(k!=='hull')changes.delete(k);

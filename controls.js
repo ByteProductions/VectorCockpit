@@ -49,9 +49,10 @@ function simulatePower(name){
     const step=name.split('_').at(-1);
     demoLevels[i]=step==='max'?exampleCaps[i]:Math.max(0,Math.min(exampleCaps[i],demoLevels[i]+(step==='increase'?1:-1)));
   }else{
-    const k=['power',...powerRows.map(([k])=>k)].find(k=>controlNames[k]===name);
+    const k=['power','lights','doors','locks',...powerRows.map(([k])=>k)].find(k=>controlNames[k]===name);
     if(!k)return;
-    data={...data,[k]:data[k]==='On'?'Off':'On'};
+    const toggle={On:'Off',Off:'On',Closed:'Opened',Opened:'Closed',Locked:'Unlocked',Unlocked:'Locked'};
+    if(Object.hasOwn(toggle,data[k]))data={...data,[k]:toggle[data[k]]};
   }
   refresh(true);
 }
@@ -171,8 +172,15 @@ function updateLockCheck(){
     notify((lockCheck.accepted?'Command accepted':'No action response')+' · No lock change reported');
   }
 }
-function controlName(k){
+function controlName(k,ground=false){
   if(editing||!['Live','Demo'].includes(mode)||data.context==='foot')return;
+  if(ground&&mode==='Live'){
+    if(page.id!=='ground'||data.context!=='ground'||data.stance!=='Seated')return;
+    // Without vehicle state only direct SDK toggles are meaningful. Never infer an on/off command.
+    if(data.roverSeat&&['power','engines','shieldGen','weapons','lights','doors','locks'].includes(k)){
+      return actions.includes(controlNames[k])?controlNames[k]:undefined;
+    }
+  }
   if((k==='decoy'||k==='noise')&&!podCount(k))return;
   if(k==='ready'||k==='atc'){
     if(!data.ship)return;
@@ -205,16 +213,17 @@ function counterBar(){
 function blocked(name){
   return data.landed==='On'&&(name==='v_retract_landing_system'||(name==='v_toggle_landing_system'&&data.gear!=='Retracted'));
 }
-function doorControls(){
+function doorControls(ground=false){
   return '<div class="doorControls">'+['doors','locks'].map(k=>{
     const state=doorState(k), check=k==='locks'&&lockCheck;
+    const enabled=controlName(k,ground);
     const checking=k==='doors'&&mode==='Live'&&data.context!=='foot'&&data.ship&&['Opened','Closed'].includes(data.doors)&&!state;
     const uncertain=k==='doors'&&mode==='Live'&&state==='Opened'&&!doorSample.seenClosed;
-    const reading=checking?'Checking':uncertain?'Open ?':fmt(state)+(state&&check?.warning?' ?':'');
+    const reading=checking?'Checking':uncertain?'Open ?':enabled&&!state?'Toggle':fmt(state)+(state&&check?.warning?' ?':'');
     const label=fields[k][0]+(check&&!check.warning?' …':'');
     const action=k==='doors'?'Toggle all doors':'Toggle all door locks';
     const status=uncertain?'Game reports open on entry. Individual doors cannot be verified. ':check?.warning?'Change unconfirmed. ':check?'Waiting for status. ':'';
-    const attrs=controlName(k)?'class="interactive" data-control="'+k+'" title="'+status+action+'" aria-label="'+label+' '+reading+'. '+status+action+'"':'disabled';
+    const attrs=enabled?'class="interactive" data-control="'+k+'" title="'+status+action+'" aria-label="'+label+' '+reading+'. '+status+action+'"':'disabled';
     return '<button '+attrs+'><span>'+label+'</span><b class="'+(state==='Opened'||state==='Unlocked'||check?.warning?'caution':'')+'">'+reading+'</b></button>';
   }).join('')+'</div>';
 }
@@ -227,7 +236,7 @@ function matrix(kind,names){
     const body=fields[n][0]+'<b class="'+(['On','Deployed'].includes(data[n])?'on':'off')+'">'+fmt(data[n])+'</b>';
     return controlName(n)?'<button class="item interactive" data-control="'+n+'">'+body+'</button>':'<div class="item">'+body+'</div>';
   });
-  const buttons=kind==='flight'?['atc','ready'].filter(controlName).map(k=>
+  const buttons=kind==='flight'?['atc','ready'].filter(k=>controlName(k)).map(k=>
     '<button class="interactive" data-control="'+k+'">'+(k==='atc'?'Call ATC':'Flight ready')+'</button>').join(''):'';
   return '<div class="matrix '+(kind==='flight'?'two':'')+'">'+tiles.join('')+'</div>'+(buttons?'<div class="ready">'+buttons+'</div>':'');
 }
@@ -301,6 +310,6 @@ function initControls(){
     const call=e.target.closest('[data-comms]')?.dataset.comms;
     if(call&&Object.hasOwn(commsCommands,call)&&data.context!=='foot')return requestCommand(call,true);
     const b=e.target.closest('[data-control]');
-    if(b)requestCommand(controlName(b.dataset.control));
+    if(b)requestCommand(controlName(b.dataset.control,!!b.closest('.gKeys')));
   });
 }

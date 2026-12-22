@@ -72,21 +72,28 @@ function crystal(){
 
 const tileSymbols={loadout:'weapons',defence:'shields',assists:'limiter',pods:'decoy',mission:'brief',position:'nav',route:'nav',scan:'scan',fracture:'mining',refinery:'mining',operations:'org',crew:'social',recipes:'blueprints',materials:'mining',warnings:'alerts',bindings:'keybinds',timings:'performance',network:'ping',memory:'mfd',jump:'speed',comms:'atc'};
 
-let flying=false;
-const stock=()=>JSON.stringify(page.items)===JSON.stringify(defaults.pages[0].items);
+let flying=false,driving=false;
+const stock=()=>JSON.stringify(page.items)===JSON.stringify(defaults.pages.find(p=>p.id===page.id)?.items);
+const groundItems=[
+ ['gDrive',1,1,3,1],['gTerrain',1,2,3,1],['gScope',4,1,6,2],['gArms',10,1,3,1],
+ ['gTask',10,2,3,1],['gStatus',1,3,12,1],['gKeys',1,4,12,1]
+].map(([kind,x,y,w,h])=>({kind,x,y,w,h}));
 function prepare(){
- const flight=page.id==='flight';
- flying=flight&&!editing&&(page.vector??stock());
+ const deck=page.id==='flight'||page.id==='ground';
+ const enabled=deck&&!editing&&(page.vector??stock());
+ flying=enabled&&page.id==='flight';
+ driving=enabled&&page.id==='ground';
  document.body.dataset.screen=page.id;
  $('grid').classList.toggle('vectorFlight',flying);
- $('layout').hidden=!flight||editing||!!pinned;
- $('layout').textContent=flying?'Grid':'Vector';
- $('layout').title=flying?'Show your editable Flight grid':'Show the Vector flight deck';
+ $('grid').classList.toggle('vectorGround',driving);
+ $('layout').hidden=!deck||editing||!!pinned;
+ $('layout').textContent=enabled?'Grid':'Vector';
+ $('layout').title=enabled?'Show your editable grid':'Show the Vector deck';
  const visible=config.pages.filter(p=>!p.hidden);
  $('ordinal').textContent=pinned?'':String(visible.indexOf(page)+1).padStart(2,'0')+' / '+visible.length;
  $('prev').hidden=$('next').hidden=!!pinned||visible.length<2;
 }
-function items(){return flying?defaults.pages[0].items:decks.items()}
+function items(){return driving?groundItems:flying?defaults.pages[0].items:decks.items()}
 function init(){
  function step(n){
   const visible=config.pages.filter(p=>!p.hidden);
@@ -94,14 +101,17 @@ function init(){
  }
  $('prev').onclick=()=>step(-1);
  $('next').onclick=()=>step(1);
- $('layout').onclick=()=>{page.vector=!flying;save()};
+ $('layout').onclick=()=>{page.vector=!(flying||driving);save()};
 }
 function beginEdit(){
- if(flying)notify('Editing your grid · Tap Vector after saving to return to the flight deck');
+ if(flying||driving)notify('Editing your grid · Tap Vector after saving to return to the deck');
 }
 function header(){
  const suit=page.id==='foot';
- const words=suit?['Suit telemetry',suitHud.stance(),data.location||'']:[data.ship||'—',data.mode||'',data.maker||''];
+ const words=suit?['Suit telemetry',suitHud.stance(),data.location||'']:
+  driving&&mode==='Demo'?['RSI Ursa Rover','Driver','Simulated']:
+  data.roverSeat?['RSI Ursa Rover',data.context==='weapons'?'Remote turret':data.roverSeat,'Seat detected']:
+  [data.ship||'—',data.mode||'',data.maker||''];
  [...$('craftTitle').children].forEach((el,i)=>{
   if(el.textContent!==words[i])el.textContent=words[i];
   el.hidden=!words[i];
@@ -114,34 +124,37 @@ const pctText=v=>v==null?'—':fmt(v)+'%';
 const marks='<svg viewBox="0 0 320 235" class="marks" aria-hidden="true">'+
  ticks(160,118,99,100)+'<circle cx="160" cy="118" r="92" fill="none" stroke="currentColor"/>'+
  '<path d="M0 67H43L87 111M320 67H277L233 111M0 178H46L84 192M320 178H274L236 192" stroke="currentColor" fill="none"/></svg>';
-function vehicle(){
+function scope(diagram=null){
  const faces=data.faces||[];
  const [front,rear,left,right]=faces;
- const label=(name,n,cls)=>'<div class="sector '+cls+'">'+name+'<b class="'+levelTone(n)+'">'+pctText(n)+'</b></div>';
- const face=(name,n,cls)=>'<span class="face '+cls+' '+levelTone(n)+'">'+name+' '+pctText(n)+'</span>';
+ const label=(name,n,cls)=>'<div class="sector '+cls+'">'+name+'<b class="'+(cls==='hull'?levelTone(n):shieldTone(n))+'">'+pctText(n)+'</b></div>';
+ const face=(name,n,cls)=>'<span class="face '+cls+' '+shieldTone(n)+'">'+name+' '+pctText(n)+'</span>';
  const sides=faces.length===4?label('Port',left,'port')+label('Starboard',right,'starboard'):'';
  const ends=faces.length===1?face('Bubble',front,'fore'):faces.length>=2?face('Fwd',front,'fore')+face('Aft',rear,'aft'):'';
+ return '<div class="vScope">'+marks+shieldScope(followShip,diagram)+label('Hull',data.hull,'hull')+label(shieldLabel(),data.shields,'shield')+sides+ends+
+  (diagram==null?'<button class="shipView" aria-label="Switch ship view">'+(followShip?'Follow':'Top')+' ⇄</button>':'')+'</div>';
+}
+function vehicle(){
  const route=data.destination?'<div class="vRoute">'+glyph('nav')+'<b>'+fmt(data.destination)+'</b><span>'+fmt(data.travel)+'</span>'+number('distance',' km')+' · '+number('eta',' s')+'</div>':'';
- return '<div class="vScope">'+marks+shieldScope(followShip)+label('Hull',data.hull,'hull')+label('Shields',data.shields,'shield')+sides+ends+
-  '<button class="shipView" aria-label="Switch ship view">'+(followShip?'Follow':'Top')+' ⇄</button></div>'+
+ return scope()+
   '<div class="vPods"><div class="vLabel">'+icon('decoy')+'Countermeasures</div>'+
    (counterBar().replace('<span>decoy',icon('decoy')+'<span>decoy').replace('<span>noise',icon('noise')+'<span>noise')||'<span>Unavailable</span>')+'</div>'+route;
 }
-function lever(k,label=fields[k]?.[0]||'Flight ready'){
- const active=controlName(k), tag=active?'button':'div',v=data[k];
+function lever(k,label=fields[k]?.[0]||'Flight ready',ground=false){
+ const active=controlName(k,ground), tag=active?'button':'div',v=data[k]??(ground&&active?'Toggle':null);
  const symbol=({shieldGen:'shields',ready:'heading'})[k]||k;
  return '<'+tag+' class="lever '+(['On','Deployed'].includes(v)?'lit':'')+'"'+(active?' data-control="'+k+'"':'')+'>'+
   glyph(symbol)+'<div>'+label+(k==='ready'||k==='atc'?'':'<small>'+fmt(v)+'</small>')+'</div></'+tag+'>';
 }
 function strip(names){
- return names.map(k=>'<span>'+fields[k][0]+' <b class="'+readingTone(k)+'">'+fmt(data[k])+(data[k]!=null&&fields[k][1]==='%'?'%':'')+'</b></span>').join('');
+ return names.map(k=>'<span>'+fields[k][0]+' <b class="'+readingTone(k)+'">'+fmt(data[k],k)+(data[k]!=null?fields[k][1]||'':'')+'</b></span>').join('');
 }
 function reserveMeter(k){
  const tone=readingTone(k);
  return track(data[k],false,tone)+'<b class="'+tone+'">'+pctText(data[k])+'</b>';
 }
+const lab=(s,symbol)=>'<div class="vLabel">'+(symbol?glyph(symbol):'')+s+'</div>';
 function flight(k){
- const lab=(s,symbol)=>'<div class="vLabel">'+(symbol?icon(symbol):'')+s+'</div>';
  switch(k){
  case 'vehicle':return vehicle();
  case 'drive':return lab('Velocity','speed')+'<b>'+number('speed','m/s')+'</b><div class="vBoost">Boost'+reserveMeter('boost')+'</div>';
@@ -163,6 +176,42 @@ function flight(k){
  }
 }
 
+// Original overhead Ursa schematic. The wheels and body are fixed reference marks.
+const ursa='<g class="ursa" transform="translate(160 118)" stroke-linejoin="round" stroke-width="1.2">'+
+ [-1,1].map(side=>'<g transform="scale('+side+' 1)">'+
+  [-48,13,49].map(y=>'<g transform="translate(43 '+y+')"><path fill="currentColor" fill-opacity=".12" d="M-7 -13 -4 -16H6L9 -13V13L6 16H-4L-7 13Z"/>'+
+    '<path stroke-width=".8" d="M-5 -15V15M6 -15V15M-4 -10H5M-4 -5H5M-4 0H5M-4 5H5M-4 10H5M-8 -5H-15V5H-8"/></g>').join('')+
+  '<path fill="currentColor" fill-opacity=".11" d="M0 -74H21L31 -65 34 -34 39 -27V-10L33 -5V62L23 73H0"/>'+
+  '<path d="M0 -68H17L26 -60 27 -43 20 -36H0M3 -63H16L22 -57 23 -47 18 -42H3ZM0 -30H25L28 -24V-9L21 -3H0M0 3H22V54H0M27 4V47M0 61H22L17 68H0M24 12H31M24 40H31"/>'+
+  '<path opacity=".6" d="M6 9H17V27H6ZM6 33H17V49H6ZM25 -35 33 -28V-14L29 -10M12 -72V-68M27 54V62"/></g>').join('')+
+ '<path d="M-7 -27V-50H-4V-27M4 -27V-50H7V-27"/><circle cy="-17" r="12" fill="var(--bg)"/><path d="M-8 -20 -4 -25H4L8 -20V-13L4 -9H-4L-8 -13ZM-4 -17H4"/>'+
+ '<path stroke-width="2.5" d="M-24 -66 -30 -60M24 -66 30 -60M-24 68H-17M17 68H24"/></g>';
+function groundDeck(k){
+ const rover=data.roverSeat||mode==='Demo'||/\bursa\b/i.test(data.ship||'');
+ const station=data.roverSeat||(mode==='Demo'?'Driver':data.role==='Pilot'?'Driver':data.role);
+ switch(k){
+ case 'gDrive':
+  return lab(data.roverSeat?'Crew station':'Ground speed','speed')+
+   '<strong>'+(data.roverSeat?station:mode==='Demo'?'18<small>m/s</small>':number('speed','m/s'))+'</strong>'+
+   '<div class="gLine">'+(data.roverSeat?pair('Speed','—'):pair('Heading',data.heading==null?'—':fmt(data.heading)+'°'))+pair('Fuel',pctText(data.hydrogen),readingTone('hydrogen'))+'</div>';
+ case 'gTerrain':
+  return lab('Surface','nav')+'<b class="gPlace">'+fmt(data.location)+'</b>'+
+   '<div class="gLine">'+strip(['outside','gravity','pressure','air'])+'</div>';
+ case 'gScope':
+  return scope(rover?ursa:'<text x="160" y="121" fill="currentColor" stroke="none" text-anchor="middle" font-size="11">'+fmt(data.vehicleType)+'</text>')+
+   '<div class="gName">'+fmt(data.roverSeat||mode==='Demo'?'RSI Ursa Rover':data.ship)+' · '+fmt(station)+'</div>';
+ case 'gArms':{
+  const guns=mode==='Demo'?data.armament?.slice(0,2):data.armament;
+  return lab('Weapons','weapons')+(guns?.length?list(guns.map(w=>
+   pair(w.name,w.ready?'Ready':w.powered?'Blocked':'Off',w.ready?'ok':'caution'))):empty('No weapon controls reported'));
+ }
+ case 'gTask':return data.contract?lab('Objective','brief')+screenWidgets.brief.draw():lab('Session events','brief')+screenWidgets.events.draw();
+ case 'gStatus':return (data.roverSeat?'<span class="caution">Vehicle telemetry · Unavailable</span>':strip(['gforce','sensors','life']))+
+   strip(['health','oxygen','food','water']);
+ case 'gKeys':return '<div class="vKeys">'+lever('power','Power',true)+lever('engines','Engines',true)+lever('shieldGen','Shields',true)+
+   lever('weapons','Weapons',true)+lever('lights','Lights',true)+doorControls(true)+'</div>';
+ }
+}
 const routeArt=routePlot(),localArt=localPlot(),oreArt=crystal();
 function augment(id,html,p){
  const symbol=tileSymbols[id];
@@ -179,7 +228,10 @@ function augment(id,html,p){
 function display(p){return augment(p.display,mfdBody(p),p)}
 function draw(p){
  if(flying)return flight(p.kind);
+ if(driving)return groundDeck(p.kind);
  if(p.kind==='mfd')return mfdContent(p);
+ const ground=groundContent(p);
+ if(ground)return ground;
  const html=augment(p.kind,content(p),p);
  if(p.kind!=='action')return html;
  const field=Object.keys(controlNames).find(k=>controlNames[k]===p.command);
