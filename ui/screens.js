@@ -28,9 +28,32 @@ function pinPanel(id){
   return true;
 }
 function selectPage(next){
-  if(next.id==='flight'&&page!==next)doorSample=null;
+  if(['flight','ground'].includes(next.id)&&page!==next)doorSample=null;
   page=next;
   render();
+}
+// Ursa pilot and copilot can have actor and weapon data with no VehicleFrame.
+// CrewRole can lag behind a seat change. Keep the SDK's turret/foot contexts.
+function resolveRoverSeat(frame){
+  if(frame.stance!=='Seated'||frame.vehicleType||frame.ship)return;
+  const seat=/^RSI_Ursa_Rover_SCItem_Seat_(Pilot|CoPilot)(?:_\d+)?$/i.exec(frame.seat);
+  if(!seat)return;
+  frame.roverSeat=seat[1].toLowerCase()==='pilot'?'Driver':'Passenger';
+  frame.context??='ground';
+}
+function groundContent(p){
+  // Adapt only stock instruments. Leave saved panel definitions and editing alone.
+  if(!data.roverSeat||editing||page.id!=='ground')return;
+  if(p.kind==='custom'&&p.label==='Vehicle'&&p.readings?.join()==='vehicleType,hull,doors,locks'){
+    return data.armament?.length?content({kind:'loadout'}):content({kind:'custom',label:'Local status',readings:['jurisdiction','armistice','crime']});
+  }
+  if(p.label||p.format)return;
+  if(p.kind==='drive'){
+    return '<div class="title">'+vector.icon('controls')+'<span>RSI Ursa Rover</span><small>Seat detected</small></div>'+
+      stack([pair('Station',data.roverSeat),pair('Location',data.location||'—'),pair('Vehicle telemetry','Unavailable','caution')]);
+  }
+  const kind=({heading:'oxygen',gforce:'temperature',fuel:data.contract?'brief':'events'})[p.kind];
+  if(kind)return content({kind});
 }
 function followContext(){
   if(pinned||mode!=='Live'||!config.auto||editing||document.querySelector('dialog[open],.workbench input:focus')||
@@ -164,7 +187,7 @@ function defence(){
   if(data.hull==null&&data.shields==null&&!data.faces?.length)return empty('No vehicle integrity data');
   const names=data.faces?.length===1?['Bubble']:['Front','Rear','Left','Right'];
   return shieldScope()+'<div class="integrity">'+bar('hull')+bar('shields')+'</div><div class="shieldFaces">'+
-    (data.faces||[]).map((n,i)=>'<div>'+pair(names[i]||'Face '+(i+1),fmt(n)+'%',levelTone(n))+track(n,true,levelTone(n))+'</div>').join('')+'</div>';
+    (data.faces||[]).map((n,i)=>'<div>'+pair(names[i]||'Face '+(i+1),fmt(n)+'%',shieldTone(n))+track(n,true,shieldTone(n))+'</div>').join('')+'</div>';
 }
 function loadout(){
   if(!data.armament?.length)return empty('No weapon controls reported');
@@ -262,7 +285,7 @@ function mfdShip(){
   const gauge=(k,label)=>'<div class="sideGauge '+readingTone(k)+'"><b>'+metric(k)+(data[k]==null?'':'%')+
     '</b><div><i style="height:'+pct(data[k])+'%"></i></div>'+label+'</div>';
   const ready=data.armament?.length?data.armament.filter(w=>w.ready).length+' / '+data.armament.length:'—';
-  const faces=(data.faces||[]).map((n,i)=>'<span class="'+levelTone(n)+'">'+
+  const faces=(data.faces||[]).map((n,i)=>'<span class="'+shieldTone(n)+'">'+
     (data.faces.length===1?'All':['Fwd','Aft','Port','Stbd'][i])+' '+fmt(n)+'%</span>').join('');
   return '<div class="title">'+vector.icon('shields')+'Integrity <small>Weapons ready '+ready+'</small>'+
     '<button class="shipView" aria-label="Switch ship view">'+(followShip?'Follow':'Top')+' ⇄</button></div>'+

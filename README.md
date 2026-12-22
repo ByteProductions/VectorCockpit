@@ -1,7 +1,7 @@
 <h1 align="center"><img src="docs/vector-cockpit.svg" width="100%" alt="Vector Cockpit — Star Citizen telemetry and touch controls by ByteProductions"></h1>
 
 <p align="center">
-  <strong>Vector Cockpit v1.0.0 is our first public release.</strong><br>
+  <strong>New in v1.1.0 — Ground HUD, Ursa seat detection and clearer NAV shield readings.</strong><br>
   We’re still adding features and refining the dashboard. <a href="https://github.com/ByteProductions/VectorCockpit/issues">Tell us what you’d like to see next.</a>
 </p>
 
@@ -19,6 +19,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
   <a href="#flight">Flight</a> &nbsp; · &nbsp;
+  <a href="#ground">Ground</a> &nbsp; · &nbsp;
   <a href="#instruments">MFDs</a> &nbsp; · &nbsp;
   <a href="#on-foot">On Foot</a> &nbsp; · &nbsp;
   <a href="#mining-and-blueprints">Mining</a> &nbsp; · &nbsp;
@@ -50,6 +51,14 @@ Vector Cockpit uses the official Star Citizen SDK to bring live readings to your
 - **In flight** — Watch each shield face around your ship's schematic. Turn on spoken alerts for incoming missiles, low hull and proximity warnings.
 - **On approach** — Call ATC, toggle VTOL and lower the gear when those commands are available. Open **Landing** to see radar height and descent rate together.
 - **After touchdown** — Tap **Service** to check repair, restock and fuel needs. Confirm ammunition and missile counts in game.
+
+### Ground
+
+![Ground HUD with simulated Ursa Rover shield readings and seven touch controls](docs/vector-ground.png)
+
+The [Ground HUD](GUIDE.md#ground-vehicles) puts power, engines, shields, weapons, lights, doors and locks within reach. With **Auto** on, the Ursa driver and passenger seats open Ground. Enter the remote turret to switch to Weapons.
+
+The game can report your seat without sending vehicle readings. A dash means that reading is unavailable. **Toggle** sends one game command when enabled. Check the result in game if the dashboard has no status to show.
 
 ### Instruments
 

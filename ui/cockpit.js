@@ -45,7 +45,7 @@ function notify(s) {
   timer=setTimeout(()=>$('toast').textContent='',3200);
 }
 function save(){
-  if(editing&&page.id==='flight')page.vector=false;
+  if(editing&&['flight','ground'].includes(page.id))page.vector=false;
   try {localStorage.setItem(key,JSON.stringify(config))} catch {notify('Layout could not be saved to this profile.')}
   render();
 }
@@ -77,14 +77,24 @@ function levelTone(n){
   const percent=Math.round(n);
   return percent<20?'levelCritical':percent<50?'levelLow':'';
 }
+// NAV can take the shield system offline. Keep charge and power readings independent.
+function navShieldsOff(s=data){
+  const shld=s.alerts?.[3];
+  return s.mode==='Navigation'&&s.shields===0&&(s.faces||[]).every(n=>n===0)&&
+    !(shld>=3)&&(shld===2||s.shieldGen==='Off'||s.emitters==='Off');
+}
+const shieldLabel=()=>navShieldsOff()?'Shields · NAV':'Shields';
+const shieldTone=n=>navShieldsOff()?'shieldStandby':levelTone(n);
 function readingTone(k){
+  if(k==='shields')return shieldTone(data.shields);
   if(k==='air'&&data.air==='Unsafe'||k==='intoxication'&&data[k]===3)return 'levelCritical';
   if((k==='radiation'||k==='intoxication')&&data[k]>0)return 'levelLow';
   return reserves.has(k)?levelTone(data[k]):'';
 }
 function bar(k){
   const n=data[k],tone=readingTone(k);
-  return '<div><div class="pair"><span>'+fields[k][0]+'</span><b class="'+tone+'">'+fmt(n,k)+(n==null?'':'%')+'</b></div>'+track(n,false,tone)+'</div>';
+  const label=k==='shields'?shieldLabel():fields[k][0];
+  return '<div><div class="pair"><span>'+label+'</span><b class="'+tone+'">'+fmt(n,k)+(n==null?'':'%')+'</b></div>'+track(n,false,tone)+'</div>';
 }
 function track(n,blue=false,tone=''){
   return '<div class="track"><div class="'+(tone||(n!=null&&n<20?'low':blue?'':'normal'))+'" style="width:'+pct(n)+'%"></div></div>';
@@ -489,6 +499,7 @@ host?.addEventListener('message',({data:envelope})=>{
   const m=envelope.payload;
   if(m.type==='frame'){
     mode='Live';message='';data=m.data;
+    resolveRoverSeat(data);
     const now=performance.now();
     const cue=flightHud.sample(data,now);
     service.sample(data,now);

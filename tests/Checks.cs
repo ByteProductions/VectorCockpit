@@ -17,6 +17,8 @@ class Game : GameTelemetryService.GameTelemetryServiceBase
     internal static readonly string Pass = Guid.NewGuid().ToString("N");
     internal static volatile bool OnFoot;
     internal static volatile bool LingeringShip, Eva;
+    internal static volatile string? RoverStation;
+    internal static volatile bool RemoteTurret;
     internal static volatile VehicleType Vehicle = VehicleType.Ground;
     internal static volatile string ShipName = "Crusader C1 Spirit";
     internal static volatile ActorCrewRole Role = ActorCrewRole.Pilot;
@@ -103,6 +105,13 @@ class Game : GameTelemetryService.GameTelemetryServiceBase
                     }
                     i.Boost=new(){Output=Maneuver==2?.75f:0};
                 }
+            }
+            if(RoverStation is string station){
+                frame.Vehicle=null;
+                frame.Actor.State.SeatName="RSI_Ursa_Rover_SCItem_Seat_"+station+"_123456789";
+                frame.Actor.State.OperatorMode=ActorOperatorMode.Combat;
+                frame.Actor.State.CrewRole=station=="Pilot"?ActorCrewRole.Unspecified:ActorCrewRole.Crew;
+                if(RemoteTurret)frame.Turret=new(){LightAmplification=true};
             }
             if(OnFoot && LingeringShip)frame.Vehicle=new(){State=new(){Type=VehicleType.Spaceship,Name="Seat test"}};
             await writer.WriteAsync(frame);
@@ -259,8 +268,12 @@ class Checks
                                 $('blueprintView').scrollHeight<=$('blueprintView').clientHeight+1 &&
                                 [...document.querySelectorAll('.recipeBar button')].every(b=>b.clientHeight>0&&b.scrollWidth<=b.clientWidth+1);
                             $('blueprintView').close();
+                            selectPage(defaults.pages.find(p=>p.id==='ground'));
+                            const groundFit=document.querySelectorAll('.gKeys button').length===7 &&
+                                [...document.querySelectorAll('.vectorGround article,.gKeys button')].every(b=>
+                                    b.clientHeight>0 && b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1);
                             selectPage(original); setSource('Offline');
-                            return fit && serviceFit && landingFit && orderFit && wikiFit;
+                            return fit && serviceFit && landingFit && orderFit && wikiFit && groundFit;
                         })()
                         """);
                     if(panelFit!="true")throw new Exception("MFD layout failed at "+width);
@@ -269,6 +282,7 @@ class Checks
                     Console.WriteLine("PASS MFD landing layout at "+width);
                     Console.WriteLine("PASS refinery entry and queue at "+width);
                     Console.WriteLine("PASS blueprint catalog at "+width);
+                    Console.WriteLine("PASS Ground instruments and controls at "+width);
                 }
                 await CheckRestart(window,profile,new Uri(server.Urls.Single()).Port);
                 result=0;
@@ -474,6 +488,35 @@ class Checks
         await Tap("#layout");
         await Assert("$('grid').classList.contains('vectorFlight')","restore Vector");
         await Assert("[...document.querySelectorAll('.vehicle .shieldArc')].map(a=>a.dataset.face).join()==='front,back,left,right'","directional ship shield quadrants");
+        await Assert("""
+            (()=>{
+              const old=data;
+              try{
+                const nav={...demo,ship:'Crusader Mercury Star Runner',role:'Crew',seat:'CRUS_Star_Runner_Seat_Copilot',
+                  mode:'Navigation',shieldGen:'Off',emitters:'Off',alerts:[1,1,1,2],shields:0,faces:[0,0,0,0]};
+                data=nav;refresh();
+                const shield=document.querySelector('.vScope .shield');
+                if(!shield.textContent.includes('NAV')||shield.querySelector('b').textContent!=='0%'||
+                  document.querySelectorAll('.vScope .shieldArc').length!==4||
+                  document.querySelector('.vScope .levelCritical,.vScope [stroke="#983846"]'))return false;
+                for(const faces of [[0],[0,0],nav.faces]){
+                  data={...nav,faces};
+                  for(const markup of [shipHud(),mfdShip(),defence()]){
+                    if(!markup.includes('Shields · NAV')||markup.includes('levelCritical')||markup.includes('#983846'))return false;
+                  }
+                }
+                for(const change of [{mode:'Scm'},{alerts:[1,1,1,5]},{faces:[0,1,0,0]},{shieldGen:'On',emitters:'On',alerts:[]}]){
+                  data={...nav,...change};refresh();
+                  if(!document.querySelector('.vScope .shield b.levelCritical')||!shieldScope().includes('#983846'))return false;
+                }
+                data={...nav,shields:null,faces:null};refresh();
+                if(document.querySelector('.vScope .shield b').textContent!=='—'||document.querySelector('.vScope .shieldArc'))return false;
+                data={...nav,mode:'Scm',shields:87,faces:[90,80,85,93],shieldGen:'On',emitters:'On'};refresh();
+                return document.querySelector('.vScope .shield b').textContent==='87%'&&
+                  !document.querySelector('.vScope .shield').textContent.includes('NAV');
+              }finally{data=old;refresh()}
+            })()
+            ""","MSR copilot NAV shields, power, alerts, missing telemetry and SCM recovery");
         await Js("data={...demo,health:19,food:20,water:50,hull:49,shields:0,faces:[50,49,20,19],boost:0,quantum:35,hydrogen:null,oxygen:12};refresh()");
         await Assert("""
             (()=>{
@@ -573,10 +616,17 @@ class Checks
         foreach(var id in new[]{"foot","ground","mfd","systems","weapons","nav","contracts","alerts","mining","blueprints","keybinds","social","org","performance","controls"}){
             await Js($"selectPage(config.pages.find(t=>t.id==='{id}'))");
             await Assert($"page.id==='{id}' && $('grid').getBoundingClientRect().right<=innerWidth && $('exit').getBoundingClientRect().right<=innerWidth && document.querySelectorAll('article').length===page.items.length && [...document.querySelectorAll('article')].every(a=>a.scrollHeight<=a.clientHeight+1 && a.innerText.trim().length>0)","layout "+id);
-            if(id is "foot" or "mfd" or "mining" or "controls"){
+            if(id is "foot" or "ground" or "mfd" or "mining" or "controls"){
                 await Task.Delay(120);
                 using var snapshot=File.Create(Path.Combine(AppContext.BaseDirectory,id+".png"));
                 await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,snapshot);
+            }
+            if(id=="ground"){
+                await Assert("$('summary').textContent.includes('Ursa Rover') && !document.querySelector('.gScope .airframe') && document.querySelectorAll('.gScope .shieldArc').length===4 && document.querySelectorAll('.gKeys button').length===7","Ground demo has its own rover, shield ring and controls");
+                await Tap(".gKeys [data-control=doors]");
+                await Assert("document.querySelector('.gKeys [data-control=doors] b').textContent==='Opened' && data!==demo","Ground demo door action isolated from live and base data");
+                await Tap(".gKeys [data-control=doors]");
+                await Assert("document.querySelector('.gKeys [data-control=doors] b').textContent==='Closed'","Ground demo door closes");
             }
         }
         await Js("selectPage(config.pages.find(p=>p.id==='mfd'))");
@@ -861,9 +911,41 @@ class Checks
         await Assert("document.querySelector('.mission').textContent.includes('Go <north>') && data.contract.objective==='Land'","tracked contract rendered safely");
         await Js("$('auto').click()");
         await Assert("page.id==='ground'","automatic ground screen");
+        await Assert("$('grid').classList.contains('vectorGround') && document.querySelectorAll('.gScope .shieldArc').length===2 && document.querySelector('.gScope .fore').textContent.includes('75%') && document.querySelector('.gScope .aft').textContent.includes('50%') && document.querySelector('.gScope .hull b').textContent==='80%' && document.querySelector('.gDrive').textContent.includes('912')","ground HUD displays live speed, hull and both shield faces");
+        await Tap("#layout");
+        await Assert("!$('grid').classList.contains('vectorGround') && document.querySelector('.custom')","Ground keeps its editable grid");
+        await Tap("#layout");
+        await Assert("$('grid').classList.contains('vectorGround')","Ground deck restored");
         Game.Vehicle=VehicleType.Spaceship;
         await Assert("page.id==='flight'","enter pilot seat");
         await Assert("!$('flightWarning').hidden&&$('flightWarning').textContent==='Incoming missile'","live missile annunciator");
+        Game.RoverStation="Pilot";
+        await Assert("page.id==='ground' && data.ship==null && data.speed==null && !data.powerSeat && $('grid').textContent.includes('RSI Ursa Rover') && $('grid').textContent.includes('Driver') && $('grid').textContent.includes('Cannon') && $('grid').textContent.includes('50%') && !$('grid').querySelector('[data-control]')","Ursa driver without vehicle state follows seat and retains live readings");
+        await Assert("document.querySelector('.gScope .ursa') && document.querySelector('.gScope .shield b').textContent==='—' && !document.querySelector('.gScope .shieldArc') && document.querySelectorAll('.gKeys .doorControls :disabled').length===2","read-only Ursa keeps unknown shields and door status neutral");
+        using(var screenshot=File.Create(Path.Combine(AppContext.BaseDirectory,"rover.png")))
+            await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,screenshot);
+        await Assert("""
+            (()=>{
+              const unrelated={stance:'Seated',seat:'RSI_Other_SCItem_Seat_Pilot_123456789'};
+              const normal={...data,vehicleType:'Ground',roverSeat:null,context:'ground'};
+              const changed={kind:'custom',label:'Vehicle',readings:['speed','health']};
+              resolveRoverSeat(unrelated);resolveRoverSeat(normal);
+              return !unrelated.context&&!unrelated.roverSeat&&!normal.roverSeat&&!groundContent(changed)&&
+                !$('grid').textContent.includes('Velocity')&&$('grid').textContent.includes('Unavailable')&&
+                [...$('grid').querySelectorAll('article')].every(c=>c.scrollHeight<=c.clientHeight+1);
+            })()
+            ""","Ursa fallback fits, respects customized readings and leaves other vehicles alone");
+        Game.RoverStation="CoPilot";
+        await Assert("page.id==='ground' && $('grid').textContent.includes('Passenger') && $('craftTitle').textContent.includes('Ursa')","Ursa copilot without vehicle state");
+        Game.RemoteTurret=true;
+        await Assert("page.id==='weapons' && data.night==='On'","Ursa remote turret beats passenger seat");
+        Game.RemoteTurret=false;
+        await Assert("page.id==='ground' && $('grid').textContent.includes('Passenger')","leave turret into Ursa passenger station");
+        Game.OnFoot=true;
+        await Assert("page.id==='foot' && !data.roverSeat","leaving Ursa overrides lingering seat name");
+        Game.OnFoot=false;
+        Game.RoverStation=null;
+        await Assert("page.id==='flight' && !data.roverSeat && data.speed===912","restored vehicle after Ursa");
         await Js("selectPage(config.pages.find(t=>t.id==='nav'))");
         await Task.Delay(750);
         await Assert("page.id==='nav'","manual selection stays until transition");
@@ -1177,6 +1259,20 @@ class Checks
         await Assert("$('toast').textContent.includes('Filtered') && document.querySelector('.vAux [data-control=locks] span')?.textContent==='Locks' && document.querySelector('.vAux [data-control=locks] b')?.textContent==='Locked'","filtered lock command keeps the reported state");
         Game.RejectLocks=false;
         await Assert("!document.querySelector('[data-control=atc]')","unlisted ATC cannot be called from Flight");
+        Game.RoverStation="Pilot";
+        await Js("selectPage(config.pages.find(p=>p.id==='ground'))");
+        await Assert("data.roverSeat==='Driver' && document.querySelector('.gKeys [data-control=doors] b')?.textContent==='Toggle' && !document.querySelector('.gKeys [data-control=power]')","Ursa offers listed toggles without guessing status or enabling unlisted power");
+        await Toggle(".gKeys [data-control=doors]","v_toggle_all_doors");
+        await Toggle(".gKeys [data-control=locks]","v_toggle_all_doorlocks");
+        await Toggle(".gKeys [data-control=shieldGen]","v_power_toggle_shields");
+        await Toggle(".gKeys [data-control=lights]","v_lights");
+        await Assert("data.shields==null && data.doors==null && !lockCheck && document.querySelector('.gKeys [data-control=locks] b').textContent==='Toggle'","Ursa command acknowledgements never imply status");
+        Game.RemoteTurret=true;
+        await Assert("data.context==='weapons' && !document.querySelector('.gKeys [data-control]')","ground commands disarm on remote turret entry");
+        Game.RemoteTurret=Game.DoorsOpen=Game.DoorsUnlocked=false;
+        Game.RoverStation=null;
+        await Js("selectPage(config.pages.find(p=>p.id==='flight'))");
+        await Assert("data.context==='flight' && document.querySelector('.vAux [data-control=doors]')","Flight door verification restored after rover");
         Game.AtcAvailable=true;
         await Js("send('inspect')");
         await Assert("document.querySelector('.vectorFlight .flight button[data-control=atc]')?.textContent==='Call ATC' && document.querySelector('.flight [data-control=ready]')","Vector shows Call ATC alongside Flight Ready");

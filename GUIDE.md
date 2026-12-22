@@ -8,6 +8,14 @@ Enabled toggles work with one tap, including shields, thrusters, weapons and mai
 
 **Vector** is the default Flight deck. Use **Grid** to see your editable panel layout and **Vector** to switch back. Editing panels opens the grid and saves changes there. Existing custom layouts open in Grid. Existing local profiles retain their layouts, planner and saved game link.
 
+### Ground vehicles
+
+Ground uses the Vector deck by default. The central display shows hull and individual shield faces when reported. The bottom row has power, engines, shields, weapons, lights, doors and locks. Tap **Grid** to use your editable panels. Existing custom layouts are preserved. Tap **Vector** to switch to the new deck.
+
+With Auto on, the Ursa driver and passenger seats open Ground. The remote turret opens Weapons. Leaving the turret returns to Ground and standing up opens On Foot.
+
+When the SDK omits vehicle data, Ground still shows the Ursa station, location, suit, environment, objective and available weapons. Dashes mean the game has not supplied a reading. **Toggle** sends one listed SDK action with game buttons enabled. The game may reject it for your seat. An accepted command does not confirm a change in vehicle state.
+
 ### Remember game buttons
 
 1. Enable **Game Telemetry Actions** in Star Citizen.
@@ -79,6 +87,8 @@ Equipment entries show the last item class recorded for a slot. The list may be 
 ## Screens
 
 Health, oxygen, nutrition, hydration, hull, shields, fuel and boost turn yellow at 20–49% and red at 0–19%. Colors follow the displayed whole percentage. Missing readings stay neutral.
+
+**Shields · NAV** shows a muted 0% when Navigation mode reports the shield system off, all reported faces are empty and the shield indicator has no fault. In SCM, depleted shields show red again. A shield fault keeps the normal warning colors in either mode.
 
 Tap **Screens** for all 16 tabs, or use the arrows next to the screen name. **Auto on** follows on foot and EVA, piloting, driving, turret duty and mining. A previously saved **Auto off** setting stays off until you tap it. Manually selected views stay open until the next transition. Leave Auto off for a fixed view. The original layout remains in a separate settings key. An edited On Foot page is retained alongside the expanded preset.
 
