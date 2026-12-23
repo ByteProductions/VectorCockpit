@@ -20,6 +20,8 @@ const controlNames={
   noise:'v_weapon_countermeasure_noise_launch',doors:'v_toggle_all_doors',locks:'v_toggle_all_doorlocks',
   mode:'v_master_mode_cycle',travel:'v_toggle_qdrive_engagement'
 };
+// Direct commands with no matching telemetry reading.
+const flightCommands={ping:'v_invoke_ping',scan:'v_set_scan_mode',starmap:'v_starmap'};
 const commsCommands={
   v_atc_request:'Request ATC',v_atc_loading_area_request:'Request loading area',
   v_target_hail:'Hail current target',v_toggle_docking_request:'Toggle docking request'
@@ -32,7 +34,8 @@ const powerReset='v_engineering_assignment_reset';
 const allocationId=(system,step)=>'v_engineering_assignment_'+system+'_'+step;
 const powerAssignments=new Map(powerRows.flatMap(([,label,id])=>powerSteps.map(([step])=>
   [allocationId(id,step),label+' '+step])).concat([[powerReset,'Reset assignments']]));
-const demoCommands=[...new Set(['Demo lights','Demo gear','Demo ping',...Object.values(controlNames),'emote_wave','emote_agree','emote_salute','emote_point','emote_wait','emote_come','emote_cheer','emote_clap','emote_bow','emote_dance','toggle_flashlight','visor_wipe',...Object.keys(commsCommands),'v_invoke_ping','v_starmap','v_set_scan_mode',...powerAssignments.keys()])];
+const demoCommands=[...new Set(['Demo lights','Demo gear','Demo ping',...Object.values(controlNames),...['wave','greet','salute','bow','attention','atease','point','come','wait','agree','disagree','launch','sit','whistle','cheer','clap','dance','laugh','flex','gloat','taunt','rude','threaten','chicken','blah','angry','bored','cry','gasp','sleep','burp','smell','flirt','failure'].map(n=>'emote_'+n),'toggle_flashlight','visor_wipe',...Object.keys(commsCommands),'v_invoke_ping','v_starmap','v_set_scan_mode','v_scanning_trigger_scan','v_inc_scan_focus_level','v_dec_scan_focus_level','v_set_flight_mode','v_set_guns_mode','v_set_quantum_mode','v_set_mining_mode',
+  'v_toggle_mining_laser_type','v_mining_use_consumable1','v_eject','v_emergency_exit','v_self_destruct',...powerAssignments.keys()])];
 
 function powerAvailable(name){
   return !editing && powerAssignments.has(name) && (mode==='Demo'||mode==='Live'&&data.powerSeat) &&
@@ -174,6 +177,10 @@ function updateLockCheck(){
 }
 function controlName(k,ground=false){
   if(editing||!['Live','Demo'].includes(mode)||data.context==='foot')return;
+  if(Object.hasOwn(flightCommands,k)){
+    const name=flightCommands[k];
+    return data.ship&&actions.includes(name)?name:undefined;
+  }
   if(ground&&mode==='Live'){
     if(page.id!=='ground'||data.context!=='ground'||data.stance!=='Seated')return;
     // Without vehicle state only direct SDK toggles are meaningful. Never infer an on/off command.
@@ -262,6 +269,7 @@ function drawActions(){
     ' · All actions are simulated in this tab.':
     'Read only. Enable Game Telemetry Actions in the game and game buttons when connecting.';
   $('enable').hidden=actions.length>0||!!pinned;
+  $('flightKeys').hidden=!!pinned;
 }
 function openActions(group=''){
   const categories=[...new Set(actions.map(groupOf))].sort();
@@ -298,6 +306,52 @@ function requestCommand(name,review=false,hold=0,suit=false){
   };
   show('confirmAction');
 }
+// The seven switches on the right of the Vector Flight deck.
+const flightKeys=(()=>{
+  const labels={gear:'Gear',vtol:'VTOL',lights:'Lights',coupled:'Coupled',limiter:'Limiter',cruise:'Cruise',esp:'ESP',
+    gsafe:'G-safe',stability:'Stability',proximity:'Proximity',gravityComp:'Gravity comp',wind:'Wind comp',
+    mode:'Master mode',travel:'Quantum drive',advancedHud:'Adv. HUD',flightNight:'Night light',
+    gimbals:'Gimbals',stagger:'Stagger',precision:'Precision',lag:'Lag pips',singlePip:'Single pip',fadePips:'Fade pips',
+    ping:'Radar ping',scan:'Scan mode',starmap:'Star map'};
+  const stock=['gear','vtol','lights','coupled','limiter','cruise','esp'];
+  let chosen=[];
+  function current(){
+    const saved=Array.isArray(config.flightKeys)?[...new Set(config.flightKeys)].filter(k=>Object.hasOwn(labels,k)).slice(0,stock.length):[];
+    return saved.length?saved:stock;
+  }
+  function draw(){
+    $('keyOptions').replaceChildren(...Object.entries(labels).map(([k,label])=>{
+      const at=chosen.indexOf(k);
+      const b=button(label,()=>{
+        if(at>=0)chosen.splice(at,1);
+        else if(chosen.length<stock.length)chosen.push(k);
+        draw();
+      });
+      b.setAttribute('aria-pressed',String(at>=0));
+      b.classList.toggle('selected',at>=0);
+      b.disabled=at<0&&chosen.length>=stock.length;
+      if(at>=0){const n=document.createElement('b');n.textContent=at+1;b.append(n)}
+      return b;
+    }));
+    $('keyCount').textContent=chosen.length+' of '+stock.length+' selected. '+(chosen.length>=stock.length?
+      'Tap a selected control to free its place.':'Tap in the order you want them.')+' Availability depends on your ship and connection.';
+    $('keySave').disabled=!chosen.length;
+  }
+  function init(){
+    $('flightKeys').hidden=!!pinned;
+    $('flightKeys').onclick=()=>{
+      if(pinned||editing)return;
+      $('palette').close();chosen=[...current()];draw();show('keyPicker');
+    };
+    $('keyReset').onclick=()=>{chosen=[...stock];draw()};
+    $('keySave').onclick=()=>{
+      if(!chosen.length)return;
+      config.flightKeys=chosen;
+      $('keyPicker').close();save();
+    };
+  }
+  return {init,current,labels};
+})();
 function initControls(){
   $('commands').onclick=()=>openActions(({foot:'On foot',mining:'Mining',systems:'Power',weapons:'Weapon systems',nav:'Navigation'})[page.id]);
   $('category').onchange=drawActions;

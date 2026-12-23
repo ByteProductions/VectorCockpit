@@ -9,7 +9,7 @@ const refinery=(()=>{
   };
   const number=v=>v==null||v===''?null:Number(v);
   const amount=(v,places=2)=>v==null?'—':v.toLocaleString('en-US',{maximumFractionDigits:places});
-  const date=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const date=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:halfDay()});
   const duration=v=>Number(v[2]||0)*60+Number(v[3]||0);
   function quote(v){
     const method=Object.hasOwn(methods,v[4])?methods[v[4]]:null;

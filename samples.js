@@ -50,14 +50,17 @@ function startDemo(){
   const initial=structuredClone(demo);
   const scenarios={
     flight:{},alert:{travel:'Off',shields:35,faces:[55,12,31,42],hull:76},
+    quantum:{mode:'Navigation',travel:'Traveling',climb:0,shields:0,shieldGen:'Off',emitters:'Off',faces:[0,0,0,0]},
     mfd:{travel:'Off'},landing:{travel:'Off',speed:18,radar:62,climb:-5,hydrogen:19,gear:'Retracted'},
-    foot:{stance:'OnFoot',pulse:94,health:78,oxygen:43,outside:-12,air:'Unsafe'},
+    foot:{stance:'OnFoot',pulse:94,health:78,oxygen:43,outside:-12,air:'Unsafe',journal:{status:'Local log',flights:[],
+      equipment:[['Rack 1','Sample rifle'],['Sidearm','Sample pistol'],['Right hand','Sample multi-tool']].map(([label,value])=>({time:'09:38:54',label,value})),
+      injuries:[{time:'09:41:30',label:'Left Arm',value:'Tier 1'}]}},
     mining:{ship:'MISC Prospector',maker:'Musashi Industrial & Starflight Concern',travel:'Off',speed:0,climb:0}
   };
   let scenario,started;
   window.chooseScenario=id=>{
     if(!Object.hasOwn(scenarios,id))return;
-    const wanted=['alert','flight'].includes(id)?'flight':id==='landing'?'mfd':id;
+    const wanted=['alert','flight','quantum'].includes(id)?'flight':id==='landing'?'mfd':id;
     const target=config.pages.find(p=>p.id===wanted&&!p.hidden);
     if(!target){notify('Show this screen in Display settings first.');return false}
     document.querySelectorAll('dialog[open]').forEach(d=>d.close());
@@ -70,6 +73,7 @@ function startDemo(){
     if(slot&&id==='landing')slot.display='landing';
     if(slot&&id==='mfd')slot.display='defence';
     flightHud.reset();demoLevels=exampleLevels.slice();
+    if(id==='alert')flightHud.sample({...data,faces:[55,65,31,42]},started);
     flightHud.sample(data,started);selectPage(target);
     return true;
   };
@@ -80,10 +84,15 @@ function startDemo(){
     const now=performance.now(),t=(now-started)/1000;
     if(!reduced.matches){
       if(['flight','alert','mfd'].includes(scenario)){
-        data.speed=Math.round(328+22*Math.sin(t*.45));
-        data.heading=Math.round(271+14*Math.sin(t*.23));
-        data.altitude=Math.round(7462-32*Math.sin(t/7));
-        data.climb=Number((-4.57*Math.cos(t/7)).toFixed(1));
+        const phase=now*Math.PI/5000;
+        data.speed=Math.round(328+22*Math.sin(2*phase));
+        data.heading=Math.round(271-30*Math.cos(phase));
+        data.altitude=Math.round(7462-34*Math.cos(2*phase+.6));
+        data.climb=Number((42.73*Math.sin(2*phase+.6)).toFixed(1));
+      }
+      if(scenario==='quantum'){
+        data.eta=initial.eta-Math.floor(t)%initial.eta;
+        data.distance=Math.round(initial.distance*data.eta/initial.eta);
       }
       data.pulse=Math.round((scenario==='foot'?94:76)+4*Math.sin(t*.8));
     }

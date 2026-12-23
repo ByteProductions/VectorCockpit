@@ -1,18 +1,97 @@
 'use strict';
 const quantumLines='<g class="quantumLines" aria-hidden="true">'+Array.from({length:36},(_,i)=>
-  '<path transform="rotate('+i*10+' 160 118)" d="M160 57V12" stroke-dasharray="7 38" style="--offset:'+i*17%45+'"/>'
+  '<path transform="rotate('+i*10+' 160 118)" d="M160 89V14" stroke-dasharray="'+
+    (i%3===0?'18 57':i%3===1?'4 71':'10 65')+'" style="--offset:'+i*29%75+'"/>'
 ).join('')+'</g>';
+// Faster streaks outside the central scope fit the wide Flight layout.
+const quantumField='<svg class="quantumField" aria-hidden="true" viewBox="-320 -118 640 236" preserveAspectRatio="none">'+
+  [-1,1].map(side=>'<g transform="scale('+side+' 1)">'+Array.from({length:28},(_,i)=>{
+    const y=(i*83%223)-111;
+    return '<path d="M94 '+y*.31+'L315 '+y+'" pathLength="100" stroke-dasharray="'+
+      (i%3===0?'17 83':'6 94')+'" style="--offset:'+((i*i*17+i*37+side*i*7)%100)+'"/>';
+  }).join('')+'</g>').join('')+'</svg>';
 // MISL reports severity. Neither lock nor launch is a separate SDK event.
 function flightMonitor(){
   let last, warning, nextSpeech=0;
-  const changes=new Map(), spoken=new Map();
+  let trip, arrival, cut, shieldsLost=false, since=0;
+  const changes=new Map(), spoken=new Map(), bursts=new Map();
   function reset(){
-    last=warning=null;changes.clear();spoken.clear();nextSpeech=0;
+    last=warning=null;changes.clear();spoken.clear();bursts.clear();nextSpeech=0;
+    trip=arrival=cut=null;shieldsLost=false;
+  }
+  // Suit oxygen matters where the game reports no breathable air, in or out of a seat.
+  const suffocating=s=>s.air==='Unsafe'&&Number.isFinite(s.oxygen)&&Math.round(s.oxygen)<20?['oxygen','Oxygen low',2]:null;
+  // Seconds until the radar range closes at the current descent rate.
+  function sinking(s){
+    return config.lowAltitude!==false&&s.landed==='Off'&&s.travel!=='Traveling'&&Number.isFinite(s.radar)&&s.radar>=0&&
+      s.climb<-20&&s.radar/-s.climb<5?['terrain','Pull up',2]:null;
+  }
+  const jumpLog=s=>s.journal?.status==='Local log'?s.journal.flights.find(e=>e.label==='Jump cut short'):null;
+  const stampOf=e=>e?e.time+e.value:'';
+  // A cancelled jump needs no warning. The log can take a second to say so.
+  function broken(s,now){
+    if(!cut)return null;
+    const entry=jumpLog(s);
+    if(!cut.why&&entry&&stampOf(entry)!==cut.log)cut.why=entry.value;
+    if(cut.why==='Cancelled'||!cut.why&&s.journal?.status==='Local log'&&now-cut.at<1600)return null;
+    return ['jump',cut.why==='Possible interdiction'?cut.why:'Jump cut short',2];
+  }
+  function track(s,now){
+    const left=Number.isFinite(s.distance)&&s.distance>=0?s.distance:null;
+    if(s.travel==='Traveling'){
+      // Progress needs the full distance, so a jump already under way shows none.
+      cut=null;
+      if(!trip||s.destination&&trip.to&&trip.to!==s.destination)trip={to:s.destination,seen:!!last?.travel&&last.travel!=='Traveling'||mode==='Demo',start:0,left:null,log:stampOf(jumpLog(s)),pace:[]};
+      trip.to??=s.destination;
+      if(left!=null){
+        const pace=trip.pace,previous=pace.at(-1);
+        // Readings can repeat between game updates, so only a new distance counts.
+        if(previous&&left>previous.left)pace.length=0;
+        if(!pace.length||left<pace.at(-1).left)pace.push({at:now,left});
+        while(pace.length>2&&now-pace[1].at>1500)pace.shift();
+        trip.start=Math.max(trip.start,left);trip.left=left;
+      }
+    }else if(trip){
+      if(trip.seen&&trip.to&&trip.left!=null&&trip.start>0&&trip.left/trip.start<.03){
+        arrival={to:trip.to,at:now};bursts.set('arrival',now);
+      }else if(trip.seen&&trip.left!=null&&trip.start>0&&trip.left/trip.start>=.03&&['Idle','Aligning','Cooldown','Off'].includes(s.travel)){
+        cut={to:trip.to,at:now,done:Math.round(100*(1-trip.left/trip.start)),log:trip.log,why:''};
+      }
+      trip=null;
+    }
+    if(arrival&&(now-arrival.at>8000||s.travel==='Aligning'))arrival=null;
+    if(cut&&now-cut.at>12000)cut=null;
+  }
+  // The game's own speed stops updating in a jump. This is km/s from the distance left, or null until it is known.
+  function jumpSpeed(){
+    const pace=trip?.pace,a=pace?.[0],b=pace?.at(-1);
+    return a&&b.at-a.at>=300&&last&&last.at-b.at<=2500?1000*(a.left-b.left)/(b.at-a.at):null;
+  }
+  function announce(previous,now){
+    if(warning&&warning[0]!==previous?.[0])since=now;
+    if(!warning||warning[0]===previous?.[0]||now<nextSpeech&&!['incoming','terrain','jump'].includes(warning[0]))return;
+    const cue=warning[0];
+    if(now<(spoken.get(cue)??0))return;
+    spoken.set(cue,now+12000);
+    nextSpeech=now+2500;
+    return cue;
   }
   function sample(s,now){
-    if(s.vehicleType!=='Spaceship'||!s.ship||s.context==='foot'||s.stance!=='Seated'){reset();return}
+    if(s.vehicleType!=='Spaceship'||!s.ship||s.context==='foot'||s.stance!=='Seated'){
+      if(last&&(!last.foot||now-last.at>1000))reset();
+      const previous=warning;
+      last={foot:true,at:now};
+      warning=suffocating(s);
+      return announce(previous,now);
+    }
     const id=JSON.stringify([s.ship,s.seat,s.mode]);
-    if(last&&(last.id!==id||now-last.at>1000))reset();
+    const craft=JSON.stringify([s.ship,s.seat]);
+    if(last&&(last.id!==id||now-last.at>1000)){
+      // Losing NAV mode can be part of the interruption, so a jump outlives a mode change.
+      const kept=last.craft===craft&&now-last.at<=1000?[trip,arrival,cut]:null;
+      reset();
+      if(kept)[trip,arrival,cut]=kept;
+    }
     const faces=s.faces||[];
     const powered=s.power!=='Off'&&s.shieldGen!=='Off'&&s.emitters!=='Off'&&!navShieldsOff(s)&&s.travel!=='Traveling'&&s.travel!=='Aligning';
     const falling=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&a>b;
@@ -25,20 +104,22 @@ function flightMonitor(){
       });
     }
     if(falling(last?.hull,s.hull))changes.set('hull',now);
+    if(last?.hull>0&&s.hull===0)bursts.set('lost',now);
+    for(const [k,t] of bursts)if(now-t>=1500)bursts.delete(k);
+    track(s,now);
+    const flat=faces.length>0&&faces.every(n=>n===0);
+    if(!powered||!flat)shieldsLost=false;
+    else if(last?.powered&&last.faces.some(n=>n>0))shieldsLost=true;
     for(const [k,t] of changes)if(now-t>=850)changes.delete(k);
     const level=i=>s.alerts?.[i]>=5?2:s.alerts?.[i]>=3?1:0;
     const missile=level(9),hit=level(8),prox=level(7);
     const previous=warning;
-    warning=missile?[missile===2?'incoming':'missile',missile===2?'Incoming missile':'Missile warning',missile]:
-      s.hull!=null&&s.hull<=25?['hull','Hull critical',2]:
-      hit?['hit','Projectile hit',hit]:prox?['proximity','Proximity',prox]:null;
-    last={id,at:now,faces,hull:s.hull,powered,travel:s.travel};
-    if(!warning||warning[0]===previous?.[0]||now<nextSpeech&&warning[0]!=='incoming')return;
-    const cue=warning[0];
-    if(now<(spoken.get(cue)??0))return;
-    spoken.set(cue,now+12000);
-    nextSpeech=now+2500;
-    return cue;
+    warning=missile?[missile===2?'incoming':'missile',missile===2?'Incoming missile':'Missile warning',missile]:sinking(s)||(
+      s.hull!=null&&s.hull<=25?['hull','Hull critical',2]:broken(s,now)||(
+      shieldsLost?['shields','Shields down',2]:suffocating(s)||(
+      hit?['hit','Projectile hit',hit]:prox?['proximity','Proximity',prox]:null)));
+    last={id,craft,at:now,faces,hull:s.hull,powered,travel:s.travel};
+    return announce(previous,now);
   }
   function draw(now){
     if(last&&now-last.at>1000)reset();
@@ -48,12 +129,25 @@ function flightMonitor(){
     $('status').hidden=!badge.hidden;
     const tone=warning?.[2]===2?'danger':'caution';
     if(badge.className!==tone)badge.className=tone;
+    const banner=$('alertBanner');
+    // A missile stays up while reported. Lasting conditions step back to the footer.
+    const large=warning?.[2]===2&&warning[0]!=='hit'&&warning[0]!=='proximity'&&!editing&&!pinned&&config.largeAlerts!==false&&
+      (warning[0]==='incoming'||now-since<4000);
+    if(banner.hidden===!!large)banner.hidden=!large;
+    if(large&&banner.firstChild.textContent!==label)banner.firstChild.textContent=label;
     const missile=['incoming','missile'].includes(warning?.[0])?tone:'';
     if(document.body.dataset.missile!==missile)document.body.dataset.missile=missile;
     const phase=last?.travel||'';
     if(document.body.dataset.quantum!==phase)document.body.dataset.quantum=phase;
-    if(phase==='Traveling')for(const el of document.querySelectorAll('.quantumLines')){
+    if(phase==='Traveling')for(const el of document.querySelectorAll('.quantumLines,.quantumField')){
       if(!el.style.getPropertyValue('--phase'))el.style.setProperty('--phase',-(now%680)+'ms');
+    }
+    if(bursts.size||document.querySelector('.eventWave.on')){
+      for(const el of document.querySelectorAll('.eventWave')){
+        const t=bursts.get(el.dataset.event),on=t!=null&&now-t<1500;
+        if(on&&!el.classList.contains('on'))el.style.setProperty('--loss-delay',(t-now)+'ms');
+        el.classList.toggle('on',on);
+      }
     }
     if(changes.size||document.querySelector('.lossFlash')){
       for(const el of document.querySelectorAll('.shieldArc,.vScope .hull,.integrity>div:first-child')){
@@ -67,7 +161,9 @@ function flightMonitor(){
       }
     }
   }
-  return {sample,reset,draw};
+  return {sample,reset,draw,arrived:()=>arrival?.to||null,speed:jumpSpeed,
+    cut:()=>cut?{to:cut.to,done:cut.done,why:cut.why}:null,
+    trip:()=>trip?.seen&&trip.start>0&&trip.left!=null?100*(1-trip.left/trip.start):null};
 }
 const flightHud=flightMonitor();
 

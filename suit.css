@@ -22,21 +22,70 @@
 .suitKeys button{width:100%;flex:1;min-height:0;flex-direction:column;gap:.55cqh;padding:0;font-size:min(.72rem,3cqw,4.2cqh);letter-spacing:.045em}
 .suitKeys .ic{width:min(7cqw,9cqh);height:min(7cqw,9cqh);color:var(--a)}
 .suitHealth .pair{font-size:min(.92rem,4.8cqw,5.7cqh)}
+.suitHand,.suitLog{font-size:min(.72rem,3.4cqw,4.2cqh);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.suitHand,.suitLog span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.suitLog{display:flex;align-items:center;gap:.5rem;color:var(--warn)}
+:is(.suitHand,.suitLog)[hidden]{display:none}
+.suitLog span{flex:1}
+.suitLog button{height:auto;min-height:0;padding:.35rem .8rem;font-size:1em}
+.beatLine{width:100%;height:6cqh;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;overflow:visible}
+.beatLine path{stroke-dasharray:100}
+.flatline .pulseBlock{color:#ff6a75}
+.suitScan{stroke-width:1.6;opacity:0}
+.carried{stroke-width:.8;fill:color-mix(in srgb,currentColor 30%,var(--bg))}
+.exposed .orbit{stroke:var(--warn);stroke-dasharray:4 4;opacity:.9}
+.wound{color:#ffd84d;stroke:none;fill:currentColor}
+.wound.tier2{color:#ff9d4d}.wound.tier3{color:#ff6a75}
+.wound text{fill:#06131f;font:700 10px Consolas;text-anchor:middle}
+.woundWave{fill:none;stroke:currentColor;stroke-width:1.5;opacity:.55}
+@media(prefers-reduced-motion:no-preference){
+ .suitScan{animation:suitScan 7s linear infinite}
+ .beating .beatLine path{animation:beatTrace var(--beat) linear infinite}
+ .woundWave{animation:woundWave 2.2s ease-out infinite}
+}
+@keyframes suitScan{0%{transform:translateY(0);opacity:0}8%{opacity:.55}52%{opacity:.4}60%,100%{transform:translateY(230px);opacity:0}}
+@keyframes beatTrace{from{stroke-dashoffset:100}to{stroke-dashoffset:-100}}
+@keyframes woundWave{to{transform:scale(2);opacity:0}}
 @keyframes sweepSuit{to{transform:rotate(360deg)}}
 @keyframes heartbeat{0%{transform:scale(.25);opacity:.62}60%,100%{transform:scale(1.4);opacity:0}}
 @keyframes suitBeat{0%,35%,100%{transform:scale(.96)}12%{transform:scale(1.14)}}
 @media(prefers-reduced-motion:reduce){.orbit,.beating .heartHalo,.beating .pulseIcon{animation:none}}
-#gestures{padding:0;height:92vh;width:min(135vh,96vw);background:radial-gradient(ellipse,color-mix(in srgb,var(--a) 14%,var(--bg)),var(--bg) 70%);overflow:hidden}
-#wheel{position:absolute;inset:0}
-#wheel:before{content:"";position:absolute;inset:11% 13%;border-radius:50%;border:var(--stroke);outline:1px dashed var(--line);outline-offset:-1rem}
-#wheel button,.wheelCenter{position:absolute;transform:translate(-50%,-50%);width:24%;font-size:min(3.25vh,2.3vw);padding:0}
-#wheel button{height:16%;background:color-mix(in srgb,var(--a) 12%,var(--bg));border-left:.18rem solid var(--a);white-space:normal;overflow-wrap:anywhere}
-#wheel button:active{background:var(--a);color:var(--bg)}
-.wheelCenter{left:50%;top:50%;text-align:center;width:26%}
-.wheelCenter>div{display:flex;align-items:center;justify-content:space-between}
-.wheelCenter h2{font-size:1.24em}
-.wheelCenter button{height:9vh;font-size:1em;padding:0;width:28%}
-.wheelCenter [data-close]{margin-top:1.6vh;width:100%}
+.radial{--d:min(92vh,94vw);padding:0;height:var(--d);width:min(165vh,96vw);overflow:hidden;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--a) 13%,var(--bg)),var(--bg) 72%)}
+.wheelFrame{position:absolute;width:var(--d);height:var(--d);left:50%;top:0;transform:translateX(-50%)}
+.dial{width:100%;height:100%;display:block;user-select:none}
+.dial text{fill:currentColor;stroke:none;text-anchor:middle;font-size:18px;text-transform:uppercase;letter-spacing:.03em;pointer-events:none}
+.dial [data-pick]{cursor:pointer;color:var(--ink);outline:none}
+.dial [data-group] text{font-size:14.5px}
+.dial .state{font:15px Consolas;fill:var(--muted)}
+.dial .mark{fill:none;stroke:var(--g,var(--a));stroke-width:2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none;overflow:visible}
+.rim{fill:none;stroke:var(--g,var(--a));stroke-opacity:.28;stroke-dasharray:2 7}
+.wedge{fill:color-mix(in srgb,var(--g,var(--a)) 9%,var(--bg));stroke:color-mix(in srgb,var(--g,var(--a)) 42%,var(--bg));stroke-width:1.4}
+[data-pick=action] .wedge{fill:color-mix(in srgb,var(--g,var(--a)) 15%,var(--bg))}
+.dial .chosen .wedge{fill:color-mix(in srgb,var(--g,var(--a)) 38%,var(--bg));stroke:var(--g,var(--a));stroke-width:2.4}
+.dial .lit .wedge{fill:color-mix(in srgb,var(--g,var(--a)) 30%,var(--bg));stroke:var(--g,var(--a))}
+.dial .lit .state{fill:var(--ok)}
+.dial .risky .wedge{fill:color-mix(in srgb,#ff6a75 13%,var(--bg));stroke:#ff6a7599}
+.dial .risky.chosen .wedge{fill:color-mix(in srgb,#ff6a75 34%,var(--bg));stroke:#ff6a75}
+.dial .risky .mark{stroke:#ff6a75}
+.dial .off{color:var(--muted);cursor:default;opacity:.5}
+.dial [data-pick]:not(.off):active .wedge{fill:var(--g,var(--a))}
+.dial [data-pick]:not(.off):active{color:var(--bg)}
+.dial [data-pick]:focus-visible .wedge{stroke:var(--ink);stroke-width:3}
+.wheelFrame [data-close]{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:23%;height:23%;border-radius:50%;padding:0;font-size:calc(var(--d)*.03)}
+.wheelInfo{position:absolute;left:1.6rem;top:1.4rem;width:calc((100% - var(--d))/2 - 2.4rem)}
+.wheelInfo h2{margin:0}
+.wheelGroup{display:block;color:var(--a);text-transform:uppercase;letter-spacing:.1em;margin:.7rem 0}
+.wheelNote{color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+@media(max-aspect-ratio:3/2){.wheelInfo{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .fresh [data-pick=action]{animation:wheelIn .2s ease-out calc(var(--i)*14ms) both}
+}
+@keyframes wheelIn{from{opacity:0;transform:scale(.86)}}
+.shipTap{cursor:pointer;outline:none}
+.shipTap circle{fill:transparent;stroke:none;pointer-events:all}
+.shipTap path{stroke:var(--a);stroke-width:1.6;opacity:.75;pointer-events:none}
+.shipTap:active circle{fill:color-mix(in srgb,var(--a) 20%,transparent)}
+.shipTap:focus-visible path{stroke:var(--ink);stroke-width:3}
 #journalButton{color:var(--a)}
 #journalView{width:min(59rem,94vw)}
 #journalView .row{justify-content:space-between;margin:0}

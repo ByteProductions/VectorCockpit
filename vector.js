@@ -127,24 +127,31 @@ const marks='<svg viewBox="0 0 320 235" class="marks" aria-hidden="true">'+
 function scope(diagram=null){
  const faces=data.faces||[];
  const [front,rear,left,right]=faces;
- const label=(name,n,cls)=>'<div class="sector '+cls+'">'+name+'<b class="'+(cls==='hull'?levelTone(n):shieldTone(n))+'">'+pctText(n)+'</b></div>';
+ const label=(name,n,cls)=>'<div class="sector '+cls+' '+(cls==='hull'?levelTone(n):shieldTone(n))+'" style="--n:'+pct(n)+'%">'+name+'<b class="'+(cls==='hull'?levelTone(n):shieldTone(n))+'">'+pctText(n)+'</b>'+(cls==='shield'&&shieldType()?'<small>'+shieldType()+'</small>':'')+'</div>';
  const face=(name,n,cls)=>'<span class="face '+cls+' '+shieldTone(n)+'">'+name+' '+pctText(n)+'</span>';
  const sides=faces.length===4?label('Port',left,'port')+label('Starboard',right,'starboard'):'';
- const ends=faces.length===1?face('Bubble',front,'fore'):faces.length>=2?face('Fwd',front,'fore')+face('Aft',rear,'aft'):'';
- return '<div class="vScope">'+marks+shieldScope(followShip,diagram)+label('Hull',data.hull,'hull')+label(shieldLabel(),data.shields,'shield')+sides+ends+
+ const ends=faces.length>=2?face('Fwd',front,'fore')+face('Aft',rear,'aft'):'';
+ const field=diagram==null&&data.travel==='Traveling'?quantumField:'';
+ return '<div class="vScope">'+field+marks+shieldScope(followShip,diagram)+label('Hull',data.hull,'hull')+label(shieldLabel(),data.shields,'shield')+sides+ends+
   (diagram==null?'<button class="shipView" aria-label="Switch ship view">'+(followShip?'Follow':'Top')+' ⇄</button>':'')+'</div>';
 }
 function vehicle(){
- const route=data.destination?'<div class="vRoute">'+glyph('nav')+'<b>'+fmt(data.destination)+'</b><span>'+fmt(data.travel)+'</span>'+number('distance',' km')+' · '+number('eta',' s')+'</div>':'';
+ const q=quantumStatus();
+ const route=flightHud.arrived()?'<div class="vRoute arrived"><div class="driveLine">'+glyph('nav')+'<b>'+fmt(flightHud.arrived())+'</b><strong>Arrived</strong></div></div>':
+  q?'<div class="vRoute '+q.phase+(q.ready?' ready':'')+'"><div class="driveLine">'+glyph('nav')+'<b>'+fmt(q.place)+'</b>'+(q.from?'<span>'+q.from+'</span>':'')+
+   (q.phase==='travel'?'<span>'+number('distance',' km')+' · '+number('eta',' s')+'</span>':'')+(q.phase==='align'||q.phase==='wait'&&q.spool!=null&&!q.from?quantumLevels(q):'')+'<strong>'+q.words+'</strong></div></div>':'';
  return scope()+
   '<div class="vPods"><div class="vLabel">'+icon('decoy')+'Countermeasures</div>'+
    (counterBar().replace('<span>decoy',icon('decoy')+'<span>decoy').replace('<span>noise',icon('noise')+'<span>noise')||'<span>Unavailable</span>')+'</div>'+route;
 }
+const leverSymbols={shieldGen:'shields',ready:'heading',gsafe:'shields',stability:'esp',proximity:'radar',
+ gravityComp:'gear',wind:'cruise',mode:'reset',travel:'arrow',advancedHud:'mfd',flightNight:'lights',
+ gimbals:'weapons',stagger:'weapons',precision:'weapons',lag:'weapons',singlePip:'weapons',fadePips:'weapons',starmap:'nav'};
 function lever(k,label=fields[k]?.[0]||'Flight ready',ground=false){
  const active=controlName(k,ground), tag=active?'button':'div',v=data[k]??(ground&&active?'Toggle':null);
- const symbol=({shieldGen:'shields',ready:'heading'})[k]||k;
+ const symbol=leverSymbols[k]||k;
  return '<'+tag+' class="lever '+(['On','Deployed'].includes(v)?'lit':'')+'"'+(active?' data-control="'+k+'"':'')+'>'+
-  glyph(symbol)+'<div>'+label+(k==='ready'||k==='atc'?'':'<small>'+fmt(v)+'</small>')+'</div></'+tag+'>';
+  glyph(symbol)+'<div>'+label+(k==='ready'||k==='atc'||Object.hasOwn(flightCommands,k)?'':'<small>'+fmt(v)+'</small>')+'</div></'+tag+'>';
 }
 function strip(names){
  return names.map(k=>'<span>'+fields[k][0]+' <b class="'+readingTone(k)+'">'+fmt(data[k],k)+(data[k]!=null?fields[k][1]||'':'')+'</b></span>').join('');
@@ -157,7 +164,7 @@ const lab=(s,symbol)=>'<div class="vLabel">'+(symbol?glyph(symbol):'')+s+'</div>
 function flight(k){
  switch(k){
  case 'vehicle':return vehicle();
- case 'drive':return lab('Velocity','speed')+'<b>'+number('speed','m/s')+'</b><div class="vBoost">Boost'+reserveMeter('boost')+'</div>';
+ case 'drive':return lab('Velocity','speed')+'<b>'+(data.travel==='Traveling'?speedNow().text+(speedNow().value==null?'':'<small>km/s</small>'):number('speed','m/s'))+'</b><div class="vBoost">Boost'+reserveMeter('boost')+'</div>';
  case 'heading':{
   const h=data.heading;
   if(h==null)return lab('Heading —','heading');
@@ -172,7 +179,7 @@ function flight(k){
  case 'systems':return '<div class="vPower">'+lever('power')+strip(['cooling','sensors','life','gravGen','emitters'])+'</div>'+
   '<div class="vKeys">'+lever('engines')+lever('shieldGen','Shields')+lever('weapons')+'</div>';
  case 'suit':return strip(['health','food','water']);
- case 'flight':return lever('atc','Call ATC')+lever('ready')+'<div class="vKeys">'+['gear','vtol','lights','coupled','limiter','cruise','esp'].map(n=>lever(n,n==='limiter'?'Limiter':undefined)).join('')+'</div>';
+ case 'flight':return lever('atc','Call ATC')+lever('ready')+'<div class="vKeys" style="--keys:'+flightKeys.current().length+'">'+flightKeys.current().map(n=>lever(n,flightKeys.labels[n])).join('')+'</div>';
  }
 }
 
@@ -203,7 +210,7 @@ function groundDeck(k){
  case 'gArms':{
   const guns=mode==='Demo'?data.armament?.slice(0,2):data.armament;
   return lab('Weapons','weapons')+(guns?.length?list(guns.map(w=>
-   pair(w.name,w.ready?'Ready':w.powered?'Blocked':'Off',w.ready?'ok':'caution'))):empty('No weapon controls reported'));
+   pair(weaponName(w.name),w.ready?'Ready':w.powered?'Blocked':'Off',w.ready?'ok':'caution'))):empty('No weapon controls reported'));
  }
  case 'gTask':return data.contract?lab('Objective','brief')+screenWidgets.brief.draw():lab('Session events','brief')+screenWidgets.events.draw();
  case 'gStatus':return (data.roverSeat?'<span class="caution">Vehicle telemetry · Unavailable</span>':strip(['gforce','sensors','life']))+
@@ -239,5 +246,5 @@ function draw(p){
  const symbol=paths[key]?key:({v_atc_request:'atc',v_invoke_ping:'ping',v_set_scan_mode:'scan',v_starmap:'nav'})[p.command]||'controls';
  return html.replace(/<svg viewBox="0 0 20 20">.*?<\/svg>/,glyph(symbol));
 }
-return {init,prepare,items,header,beginEdit,draw,display,oreArt,icon};
+return {init,prepare,items,header,beginEdit,draw,display,oreArt,icon,glyph};
 })();

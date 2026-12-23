@@ -1,5 +1,5 @@
 /* Vector uses the existing 12 by 4 editor grid on every configurable screen. */
-:root{--muted:#9bb8ca;--ok:var(--a);--warn:#ffab61;--ink:#edf9ff;--stroke:1px solid var(--line)}
+:root{--muted:#9bb8ca;--ok:#4fdcae;--warn:#ffab61;--ink:#edf9ff;--stroke:1px solid var(--line)}
 body{color:var(--ink);padding:0 1.45rem;gap:.62rem;background:radial-gradient(ellipse at 47% 65%,color-mix(in srgb,var(--a) 10%,transparent),transparent 62%),var(--bg)}
 header{gap:.6rem}
 .brand{font-size:1.11rem;letter-spacing:.15em}
@@ -8,8 +8,11 @@ button,input,select,article{border-radius:0}
 header button{height:2.42rem}
 #prev,#next{width:2.6rem;color:var(--a);font-size:1.4rem}
 #ordinal{color:var(--muted);font:.8rem Consolas;white-space:nowrap}
-#tabs{flex:0 1 10rem;scroll-snap-type:x mandatory}
+#tabs{flex:0 1 12.5rem;scroll-snap-type:x mandatory}
 #tabs button{width:100%;max-width:none;scroll-snap-align:center;background:none;font-size:1.12rem;letter-spacing:.11em}
+#tabs [aria-haspopup]{background:var(--tile);padding:0 .5rem}
+#choices .active{color:var(--a);border-color:var(--a)}
+#tabs [aria-haspopup]:after{content:"▾";margin-left:.5em;font-size:.8em;letter-spacing:0}
 #craftTitle{display:flex;align-items:center;gap:.65rem;min-width:0;flex:1;padding-left:1.1rem;border-left:var(--stroke)}
 #craftTitle .name{font-size:1rem}
 #craftTitle .maker{font-size:.72rem;color:var(--muted);margin:0}
@@ -31,15 +34,15 @@ button.interactive b,.mfd>button,.workbench button{color:var(--a)}
 .matrix .item.interactive{background:color-mix(in srgb,var(--a) 12%,var(--bg));border:var(--stroke);color:var(--ink)}
 .matrix:not(.two) .item,.warningsGrid .item{justify-content:space-between;align-items:center;flex-direction:row;padding:0 .58rem}
 .mfdBody .matrix:not(.two) .item:last-child{grid-column:span 2}
-.mfd{display:grid;grid-template: minmax(0,1fr) 2.5rem / 2.5rem minmax(0,1fr) 2.5rem;gap:.32rem}
+.mfd{display:grid;grid-template: minmax(0,1fr) calc(2.5rem/var(--text,1)) / 2.5rem minmax(0,1fr) 2.5rem;gap:.32rem}
 .mfd .mfdBody{grid-column:1/-1;gap:.35rem;min-width:0}
 .mfd>button{grid-row:2;grid-column:2;height:100%;padding:0;font-size:min(.8rem,3.65cqw);overflow:hidden}
 .mfd>button.mfdPrev,.mfd>button.mfdNext{font:1.65rem/1 Consolas;grid-column:1}
 .mfd>button.mfdNext{grid-column:3}
 .mfd .title{font-size:min(.86rem,3.5cqw,5cqh)}
 /* A detached instrument owns its window, independently of the four MFD slots. */
-:root:has(.singleMfd){font-size:clamp(13px,min(3.4vw,3vh),32px)}
-body.singleMfd{padding:0 .65rem;gap:.45rem;grid-template-rows:3.3rem minmax(0,1fr) 2rem}
+:root:has(.singleMfd){font-size:calc(var(--text,1)*clamp(13px,min(3.4vw,3vh),32px))}
+body.singleMfd{padding:0 .65rem;gap:.45rem;grid-template-rows:calc(3.3rem/var(--text,1)) minmax(0,1fr) 2rem}
 .singleMfd :is(.brand,#ordinal,#tabs,#commands,#journalButton,#annunciators,#summary,#stats){display:none}
 .singleMfd #craftTitle{display:flex;border:0;padding:0}
 .singleMfd #craftTitle .maker{display:none}
@@ -124,7 +127,7 @@ body.singleMfd{padding:0 .65rem;gap:.45rem;grid-template-rows:3.3rem minmax(0,1f
 .command-panel:has(.action:enabled) .title{color:var(--ink)}
 .command-panel:has(.action:enabled):hover{background:color-mix(in srgb,var(--a) 18%,var(--bg))}
 .feature{font-weight:500}
-.routePlot,.crystal{color:var(--a);height:min(7.4rem,30cqh);width:100%;flex-shrink:0}
+.routePlot,.crystal{color:var(--a);height:min(7.4rem/var(--text,1),30cqh);width:100%;flex-shrink:0}
 .mfdBody .routePlot{height:21cqh}
 .gauge{height:35cqh;position:relative;text-align:center}
 .gauge svg{height:100%;width:100%;display:block}
@@ -164,17 +167,17 @@ footer{letter-spacing:.09em}
 .vScope .scope,.vScope .marks{position:absolute;height:92%;width:100%;top:0;filter:none;background:none}
 .vScope .marks{color:var(--a);opacity:.43}
 .vScope .sector{position:absolute;left:4%;top:11%;color:var(--muted);letter-spacing:.13em;font-size:.79rem;min-width:17%}
-.sector b{display:block;color:var(--ink);font-weight:500;font-size:1.85rem;letter-spacing:-.03em}
+.sector b{display:block;color:var(--ink);font-weight:500;font-size:calc(1.85rem/var(--text,1));letter-spacing:-.03em}
 .vScope :is(.shield,.starboard){left:auto;right:4%;text-align:right}
 .vScope :is(.port,.starboard){top:69%}
-.vScope .sector:after{display:block;content:"";background:var(--a);height:1px;opacity:.52}
+.vScope .sector:after{display:block;content:"";background:linear-gradient(90deg,var(--level,var(--a)) var(--n),#233e50 var(--n));height:.24rem;opacity:.9}
 .vScope .face{position:absolute;left:50%;transform:translateX(-50%);font:.79rem Consolas;letter-spacing:.09em;color:var(--a);background:var(--bg);padding:0 .3rem}
 .fore{top:9%}.aft{bottom:17%}
 .vScope .shipView{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:1.94rem;color:var(--a);font-size:.76rem;background:var(--bg)}
 .vLabel,.vAux,.vBoost,.vTank,.vPower,.vRoute,.vectorFlight .heading,.vectorFlight .suit{display:flex;align-items:center;gap:.65rem}
 .vLabel,.vBoost{font-size:.88rem;color:var(--muted);letter-spacing:.14em}
 .vectorFlight .drive{left:0;width:25.5%;top:1%;height:39%;border-bottom:var(--stroke)}
-.vectorFlight .drive>b{display:block;line-height:1.04;font-weight:500;font-size:min(5.7rem,17vh);letter-spacing:-.06em}
+.vectorFlight .drive>b{display:block;line-height:1.04;font-weight:500;font-size:min(5.7rem/var(--text,1),17vh);letter-spacing:-.06em}
 .vectorFlight .drive>b small{font-size:1.55rem;color:var(--a)}
 .vectorFlight article>b small{letter-spacing:.03em;margin-left:.45rem;font-weight:400;text-transform:none;font-size:.94rem;color:var(--muted)}
 .vBoost{position:absolute;bottom:8%;width:100%;gap:1rem}
@@ -186,7 +189,7 @@ footer{letter-spacing:.09em}
 .vectorFlight .altitude{left:0;width:28%;height:26%}
 .vectorFlight .climb{left:10%}
 .vectorFlight .gforce{left:19.8%}
-.vectorFlight article:is(.altitude,.climb,.gforce)>b{font-size:1.88rem;letter-spacing:-.04em;font-weight:500;white-space:nowrap}
+.vectorFlight article:is(.altitude,.climb,.gforce)>b{font-size:calc(1.88rem/var(--text,1));letter-spacing:-.04em;font-weight:500;white-space:nowrap}
 .vectorFlight .vAux{position:absolute;bottom:0;width:100%;height:36%;border-top:var(--stroke);font-size:.73rem;letter-spacing:.05em;justify-content:space-between;color:var(--muted);gap:.1rem;white-space:nowrap}
 .vAux>span{min-width:0;overflow:hidden}
 .vAux>span b{display:block;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vAux small{font:inherit;text-transform:none}
@@ -206,17 +209,17 @@ footer{letter-spacing:.09em}
 .vectorFlight .fuel,.vPods,.vRoute{position:absolute;left:71.5%;right:0}
 .vectorFlight .fuel{top:1%;height:26%;border-bottom:var(--stroke)}
 .vTank{margin-top:.5rem;font-size:1rem;letter-spacing:.09em;display:grid;grid-template-columns:7.4rem 1fr 4rem}
-.vTank b{text-align:right;letter-spacing:0;font-size:1.45rem;font-weight:500}
+.vTank b{text-align:right;letter-spacing:0;font-size:calc(1.45rem/var(--text,1));font-weight:500}
 .vTank:last-child .track div{background:var(--ink)}
 .vPods{top:30%;height:28%}
 .vPods>.counterBar{height:65%;gap:.8rem;margin-top:.62rem}
 .vPods .counterBar button.pair{height:100%;font-size:1.06rem;border:0;border-left:.24rem solid currentColor;color:var(--warn);background:linear-gradient(110deg,#382d22,#211e1d);padding:0 1rem;clip-path:polygon(0 0,100% 0,100% calc(100% - .8rem),calc(100% - .8rem) 100%,0 100%)}
 .vPods .counterBar button:disabled{background:var(--tile);color:var(--muted)}
 .vPods .counterBar button:enabled:hover{filter:brightness(1.35)}
-.vPods .counterBar b{font-size:2.4rem;color:var(--ink)}
+.vPods .counterBar b{font-size:calc(2.4rem/var(--text,1));color:var(--ink)}
 .vPods .counterBar .ic{width:1.75rem;height:1.75rem}
 .vPods .counterBar span{margin-right:auto}
-.vRoute{top:59%;height:10%;border-top:var(--stroke);font-size:.85rem;gap:.52rem;white-space:nowrap;color:var(--muted)}
+.vRoute{top:59%;height:10%;border-top:var(--stroke);font-size:.9rem;white-space:nowrap;color:var(--muted);flex-direction:column;justify-content:center;align-items:stretch;gap:.2rem}
 .vRoute b,.vRoute svg{color:var(--a)}
 .vRoute b,.vRoute span{overflow:hidden;text-overflow:ellipsis}
 .vRoute small{font-size:inherit}
@@ -240,7 +243,7 @@ button.lever.lit:after{background:var(--a);box-shadow:0 0 .36rem var(--a)}
 .flight>div.lever{color:var(--muted)}
 .vKeys{position:absolute;bottom:0;height:57%;display:grid;gap:.52rem}
 .systems .vKeys{left:0;width:calc(30% - .364rem);grid-template-columns:repeat(3,minmax(0,1fr))}
-.flight .vKeys{right:0;width:calc(70% - .156rem);grid-template-columns:repeat(7,minmax(0,1fr))}
+.flight .vKeys{right:0;width:calc(70% - .156rem);grid-template-columns:repeat(var(--keys,7),minmax(0,1fr))}
 .vKeys .lever{height:100%;text-align:left;justify-content:start}
 .vKeys .lever svg{height:1.56rem;width:1.56rem}
 .vKeys small{display:block;margin-top:.28rem}
@@ -249,9 +252,9 @@ button.lever.lit:after{background:var(--a);box-shadow:0 0 .36rem var(--a)}
 .vKeys .lever div{min-width:0;white-space:normal}
 .vKeys .lever small{font-size:.72rem}
 #prev:hover:enabled,#next:hover:enabled{color:var(--ink)}
-.read b{font-size:min(2.22rem,21cqw,45cqh)}
+.read b{font-size:min(2.22rem/var(--text,1),21cqw,45cqh)}
 .read.words b{text-transform:uppercase}
-[data-screen=foot] .read:not(.words) b{font-size:min(1.96rem,21cqw,39cqh)}
+[data-screen=foot] .read:not(.words) b{font-size:min(1.96rem/var(--text,1),21cqw,39cqh)}
 @media(max-aspect-ratio:5/2){
  .vPods .counterBar button.pair{padding:0 .4rem}
  .vPods .counterBar .ic{display:none}
@@ -261,7 +264,7 @@ button.lever.lit:after{background:var(--a);box-shadow:0 0 .36rem var(--a)}
  .vScope .scope,.vScope .marks{height:min(92%,16vw);top:46%;transform:translateY(-50%)}
 }
 .vectorFlight .vScope .shieldArc{filter:none}
-.vectorFlight .vScope .shieldArc circle{stroke-width:6}
+.vScope .shield small{color:var(--a);font-size:.72rem;letter-spacing:.1em}
 #grid.vectorGround{grid-template-rows:minmax(0,36fr) minmax(0,33fr) minmax(0,11fr) minmax(0,20fr);text-transform:uppercase;letter-spacing:.06em;gap:.45rem .9rem}
 .vectorGround article{background:none;border:none;padding:.35rem 0;gap:.38rem}
 .vectorGround article:after,.vectorGround article:before{display:none}
@@ -269,9 +272,8 @@ button.lever.lit:after{background:var(--a);box-shadow:0 0 .36rem var(--a)}
 .vectorGround .gScope{padding:0}
 .gScope .vScope{position:absolute;inset:0;background:radial-gradient(ellipse,#19688635,transparent 70%)}
 .gScope .scope,.gScope .marks{left:0}
-.gScope .shieldArc circle{stroke-width:6}
 .gName{position:absolute;bottom:0;left:0;right:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--a);font-size:.84rem;letter-spacing:.14em}
-.gDrive strong{font-size:min(4.6rem,42cqh,16cqw);line-height:1.05;font-weight:500;letter-spacing:-.04em}
+.gDrive strong{font-size:min(4.6rem/var(--text,1),42cqh,16cqw);line-height:1.05;font-weight:500;letter-spacing:-.04em}
 .gDrive strong small{font-size:1.2rem;margin-left:.5rem;color:var(--a);text-transform:none}
 .gLine,.vectorGround .gStatus{justify-content:space-between;align-items:center;color:var(--muted);font-size:.82rem;display:flex;flex-direction:row;gap:.4rem}
 .gLine{margin-top:auto;flex-wrap:wrap}
@@ -294,4 +296,88 @@ button.lever.lit:after{background:var(--a);box-shadow:0 0 .36rem var(--a)}
 :is(#grid,#mfdStrip) .levelLow,#grid .read .levelLow+small{color:var(--levelLow)}
 :is(#grid,#mfdStrip) .levelCritical,#grid .read .levelCritical+small{color:var(--levelCritical)}
 #grid .track :is(.levelLow,.levelCritical){background:currentColor}
+/* Larger text applies to instruments. The header keeps its size to leave them room. */
+header{zoom:calc(1/var(--text,1))}
+.vTank{margin-top:calc(.5rem/var(--text,1))}
+.vectorFlight .fuel .vLabel{line-height:1.1}
+.condition :is(.pair,.pair.interactive){font-size:min(.94rem,7cqw,8.8cqh);padding-block:0}
+.condition .bars{gap:0}
+.mfdBody .counterBar button.pair{font-size:min(.92rem/var(--text,1),4.8cqw)}
+@media(max-aspect-ratio:5/2){
+ .vectorFlight :is(.vPower .lever,.flight>.lever){font-size:min(.79rem,1.12vw)}
+ .vKeys .lever{font-size:min(.84rem,1.28vw)}
+ .vKeys .lever small{font-size:min(.72rem,1.1vw)}
+ .warningsGrid .item{font-size:min(.71rem,3.6cqw)}
+}
+/* A group holds up to four independent displays in one window. */
+:root:has(.groupMfd){font-size:calc(var(--text,1)*clamp(12px,min(1.5vw,2.7vh),32px))}
+:root:has(.groupMfd[data-count="1"]){font-size:calc(var(--text,1)*clamp(13px,min(3.4vw,3vh),32px))}
+body.groupMfd{padding:0 .8rem;gap:.45rem;grid-template-rows:calc(3.3rem/var(--text,1)) minmax(0,1fr) 2rem}
+.groupMfd :is(.brand,#ordinal,#tabs,#commands,#journalButton,#annunciators,#summary,#stats){display:none}
+.groupMfd #craftTitle{display:flex;border:0;padding:0}
+.groupMfd #craftTitle .maker{display:none}
+.groupMfd #grid{grid-template-rows:none;grid-auto-rows:minmax(0,1fr);grid-template-columns:repeat(var(--columns),minmax(0,1fr))}
+.groupMfd #grid article{grid-area:auto!important}
+.groupMfd .mfdBody{overflow:auto;scrollbar-width:thin}
+.groupMfd footer #status{max-width:72vw}
+.groupMfd #toast{width:max-content;max-width:95vw;padding:.6rem;overflow-wrap:anywhere}
+@media(max-aspect-ratio:9/5){
+ .groupMfd:is([data-count="3"],[data-count="4"]) #grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .groupMfd[data-count="3"] #grid article:last-child{grid-column:1/-1!important}
+}
+@media(max-aspect-ratio:4/5){
+ .groupMfd #grid{grid-template-columns:minmax(0,1fr)!important}
+ .groupMfd[data-count="3"] #grid article:last-child{grid-column:auto!important}
+}
+.pickRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.42rem}
+.pickRow button{height:3.3rem;white-space:normal;overflow-wrap:anywhere;position:relative}
+.pickRow button b{position:absolute;left:.4rem;top:.25rem;font:600 .8rem Consolas}
+#keyPicker,#groupPicker{width:min(70rem,96vw)}
+:is(#keyPicker,#groupPicker) .row{justify-content:space-between;margin:0 0 .6rem}
+:is(#keyPicker,#groupPicker) h2{margin:0 auto 0 0}
+:is(#keyPicker,#groupPicker) p{margin:.2rem 0 .6rem}
+#savedGroups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.42rem}
+#savedGroups .row{margin:0;min-width:0}
+#savedGroups .row button:first-child{flex:1;min-width:0;display:block;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:510px){.pickRow button{height:2.6rem}}
 @media(max-height:440px){.vTank{margin-top:.2rem}.vPods .counterBar{margin-top:.24rem}.vectorFlight .drive>b{font-size:15vh}}
+/* A reading that needs attention marks its whole tile, not only the number. */
+#grid:not(.vectorFlight,.vectorGround) article:has(>.read .levelLow){--mark:var(--levelLow)}
+#grid:not(.vectorFlight,.vectorGround) article:has(>.read .levelCritical){--mark:var(--levelCritical)}
+#grid:not(.vectorFlight,.vectorGround) article:has(>.read :is(.levelLow,.levelCritical)){border-color:color-mix(in srgb,var(--mark) 55%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--mark) 13%,var(--bg)),var(--bg))}
+#grid:not(.vectorFlight,.vectorGround) article:has(>.read :is(.levelLow,.levelCritical)) .title svg{stroke:var(--mark)}
+:is(#grid,#mfdStrip) .levelGood{color:var(--ok)}
+#systemState{display:flex;align-items:center;gap:.5em;white-space:nowrap;text-transform:uppercase;letter-spacing:.08em;color:var(--ok)}
+#systemState:before{content:"";width:.6em;height:.6em;border-radius:50%;background:currentColor;flex:none}
+#systemState:empty,footer:has(#flightWarning:not([hidden])) #systemState{display:none}
+#systemState.levelLow{color:var(--levelLow)}
+#systemState.levelCritical{color:var(--levelCritical)}
+.sector.hull{--level:var(--ok)}
+.sector.levelLow{--level:var(--levelLow)}
+.sector.levelCritical{--level:var(--levelCritical)}
+#grid .vScope .sector{color:var(--muted)}
+#updateBox{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+#updateInfo{color:var(--muted);font-size:.87rem}
+.dial.many [data-group] text{font-size:12.4px;letter-spacing:0}
+.pods button.interactive.pair{padding:0 .85rem;height:clamp(2.75rem,20cqh,4rem);margin-bottom:.4rem;font-size:min(.95rem,6cqw)}
+.pods button.interactive.pair b{font-size:1.4em}
+.shieldFaces:empty{display:none}
+.driveLine{display:flex;align-items:center;gap:.55rem;min-width:0}
+.driveLine .ic{flex:none}
+.driveLine b{min-width:0}
+.driveLine strong{margin-left:auto;flex:none;color:var(--warn);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.travel .driveLine strong{color:var(--a)}
+.wait .driveLine strong{color:var(--muted)}
+.ready .driveLine strong,.arrived .driveLine strong,.routeLine.ready .pair b{color:var(--ok)}
+.driveLevels{display:flex;gap:.9rem;font-size:.92em}
+.driveLevels .spool,.driveLevels .spool b{color:#9aabff!important}
+.driveLevels .aim,.driveLevels .aim b{color:var(--a)!important}
+.routeLine.wait{border-color:var(--muted);background:none}
+.routeLine.wait .pair span{color:var(--ink)}
+/* The ship name goes before its maker when the header is crowded. */
+#craftTitle{container-type:inline-size}
+#craftTitle .maker{white-space:nowrap}
+@container (max-width:29rem){#craftTitle .maker{display:none}}
+time{white-space:nowrap}
+.vRoute.cut,.routeLine.cut{border-color:#ff6a75}
+.cut .driveLine b,.cut .driveLine .ic,.cut .driveLine strong,.routeLine.cut .pair :is(span,b){color:#ff6a75}
