@@ -1,16 +1,16 @@
 body{grid-template-columns:minmax(0,1fr)}
-body:has(#mfdStrip:not([hidden])){grid-template-rows:3.65rem auto minmax(0,1fr) 2rem}
+body:has(#mfdStrip:not([hidden])){grid-template-rows:calc(3.65rem/var(--text,1)) auto minmax(0,1fr) 2rem}
 #mfdStrip{display:grid;grid-template-columns:2.2fr repeat(9,minmax(0,1fr));background:var(--tile);border:1px solid var(--line);padding:.35rem 0}
 #mfdStrip div,#mfdStrip small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mfdStrip div{padding:0 .6rem;border-right:1px solid var(--line);font-size:.93rem}
 #mfdStrip small{display:block;text-transform:uppercase;color:var(--muted);letter-spacing:.08em;font-size:.63rem}
 #mfdStrip div:first-child{color:var(--a);text-transform:uppercase}
-@media(max-height:440px){#mfdStrip:not([hidden]){display:none}body:has(#mfdStrip:not([hidden])){grid-template-rows:3rem 1fr 1.5rem}}
+@media(max-height:440px){#mfdStrip:not([hidden]){display:none}body:has(#mfdStrip:not([hidden])){grid-template-rows:calc(3rem/var(--text,1)) 1fr 1.5rem}}
 header,nav,footer,#grid{min-width:0}
 header>button{flex:none}
 nav button{padding:0 .75rem;font-size:.82rem}
 .brand{margin-right:.6rem;font-size:1rem}
-#browse,#auto{color:var(--a)}
+#auto{color:var(--a)}
 #auto[aria-pressed="true"]{background:var(--a);color:var(--bg)}
 #choices,#instruments{display:grid;grid-template-columns:repeat(4,1fr);gap:.42rem}
 #chooser,#instrument{width:min(70rem,96vw)}
@@ -57,6 +57,13 @@ footer #status{max-width:38vw;text-overflow:ellipsis;overflow:hidden}
 .counterBar b{font-size:1.58em}
 .personal{background:radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--a) 16%,var(--bg)),var(--bg) 75%)}
 .scope{display:block}
+.scale{position:relative;display:flex;justify-content:space-between;flex:none;padding-top:.5em;font:min(.74rem,8cqw,15cqh) Consolas;color:var(--muted);background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 5%) top/100% .4em no-repeat;border-top:var(--stroke)}
+.scale:before{content:"";position:absolute;inset:-.12em 0 auto;height:.24em;background:var(--band,linear-gradient(90deg,transparent 45%,var(--ink) 45% 55%,transparent 55%))}
+.temperature .scale{--band:linear-gradient(90deg,#5aa9ff,#4fdcae 33% 67%,#ff6a75)}
+.outside .scale{--band:linear-gradient(90deg,#3d8bff,#b9d9e8 60%,#ff6a4d)}
+.scale i{position:absolute;top:-.3em;transform:translateX(-50%);border-inline:.4em solid transparent;border-top:.75em solid var(--a);transition:left .4s}
+[data-screen=foot] :is(.oxygen,.food,.water,.suitHealth) .track{position:relative}
+[data-screen=foot] :is(.oxygen,.food,.water,.suitHealth) .track:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 19.6%,var(--bg) 19.6% 20.4%,transparent 20.4% 49.6%,var(--bg) 49.6% 50.4%,transparent 50.4%)}
 .read.words b{font-size:min(1.6rem,14cqw,43cqh)}
 .matrix:not(.two) .item{flex-direction:row;font-size:min(.71rem,4.2cqw,10cqh);gap:.4em;flex-wrap:wrap}
 .matrix:not(.two) .item b{font-size:1em}
@@ -139,7 +146,7 @@ footer #status{max-width:38vw;text-overflow:ellipsis;overflow:hidden}
 .orderBar,.orderLine,.orderActions{display:flex;align-items:center;gap:.35em}
 .orderBar button{flex:1;padding:0 .4em;font-size:min(.79rem,3.25cqw)}
 .orderBar button:last-child[aria-label]{flex:0 0 2.4em;font-size:1rem}
-.orderBar button[aria-pressed=true],.orderActions button.collectOrder,#refineryReady{color:var(--a);border-color:currentColor;background:color-mix(in srgb,var(--a) 12%,var(--bg))}
+.orderBar button[aria-pressed=true],.orderActions button.collectOrder,#refineryReady,#updateReady{color:var(--a);border-color:currentColor;background:color-mix(in srgb,var(--a) 12%,var(--bg))}
 .orderCard{border:var(--stroke);border-left:.18rem solid var(--a);padding:.63em;background:var(--bg);font-size:min(.96rem,3.85cqw)}
 .refinery .orderCard+.orderCard{margin-top:.6rem}
 .orderLine{justify-content:space-between}
@@ -153,12 +160,12 @@ footer #status{max-width:38vw;text-overflow:ellipsis;overflow:hidden}
 .orderActions:not(:has(:not([hidden]))){display:none}
 .orderActions>*{margin-top:.5em}
 .orderActions button{white-space:normal;overflow-wrap:anywhere;max-width:100%;height:auto;min-height:2.15rem}
-#refineryReady{flex:none;font-size:.95em;height:100%;padding-inline:.65em}
+#refineryReady,#updateReady{flex:none;font-size:.95em;height:100%;padding-inline:.65em}
 @media(max-width:800px){
  .orderForm .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
  .orderForm,#refineryView{padding:.7rem}
- footer:has(#refineryReady:not([hidden])){gap:.4rem}
- footer:has(#refineryReady:not([hidden])) #status{min-width:0}
+ footer:has(:is(#refineryReady,#updateReady):not([hidden])){gap:.4rem}
+ footer:has(:is(#refineryReady,#updateReady):not([hidden])) #status{min-width:0}
 }
 @media(max-height:430px){
  .orderForm{padding:.55rem .8rem}

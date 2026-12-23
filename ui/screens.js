@@ -19,10 +19,17 @@ function pinPanel(id){
   config=readLayout();
   const display=mfdPages.find(k=>instrumentWindow(k).id===id);
   document.body.classList.toggle('singleMfd',!!display);
+  const group=displayGroups.read().find(g=>g.id===id);
+  document.body.classList.toggle('groupMfd',!!group);
+  if(group){
+    document.body.dataset.count=group.displays.length;
+    document.body.style.setProperty('--columns',group.displays.length);
+  }
   page=display?{id,name:instrumentWindow(display).label,items:[{kind:'mfd',display,x:1,y:1,w:12,h:4,solo:true}]}:
+    group?{id,name:displayGroups.window(group).label,items:group.displays.map(display=>({kind:'mfd',display,x:1,y:1,w:3,h:4}))}:
     config.pages.find(p=>p.id===id);
   if(!page){send('close');return false}
-  for(const k of ['browse','auto','edit','style'])$(k).hidden=true;
+  for(const k of ['auto','edit','style'])$(k).hidden=true;
   $('connect').disabled=true;
   $('connect').title='Connection managed in the main window';
   return true;
@@ -71,15 +78,26 @@ function followContext(){
   const next=config.pages.find(p=>p.id===data.context&&!p.hidden);
   if(next&&page!==next)selectPage(next);
 }
+// The open screen's name doubles as the menu of every screen.
+function chooseScreen(){
+  $('separate').checked=false;
+  $('separate').parentElement.hidden=!host||editing;
+  $('choices').replaceChildren(...config.pages.filter(p=>!p.hidden).map(p=>{
+    return tabButton(p,()=>{$('chooser').close();if($('separate').checked)popTab(p);else selectPage(p)});
+  }));
+  show('chooser');
+}
+function screenTab(p){
+  const b=tabButton(p,()=>p===page&&!pinned?chooseScreen():selectPage(p));
+  if(p===page&&!pinned){
+    b.setAttribute('aria-haspopup','dialog');
+    b.title='All screens'+(host?'. Right-click to open this one in a separate window':'');
+  }
+  return b;
+}
 function initScreens(){
-  $('browse').onclick=()=>{
-    $('separate').checked=false;
-    $('separate').parentElement.hidden=!host||editing;
-    $('choices').replaceChildren(...config.pages.filter(p=>!p.hidden).map(p=>{
-      return tabButton(p,()=>{$('chooser').close();if($('separate').checked)popTab(p);else selectPage(p)});
-    }));
-    show('chooser');
-  };
+  // A new width moves the strip, which would leave another screen's name showing.
+  new ResizeObserver(()=>$('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})).observe($('tabs'));
   $('auto').onclick=()=>{config.auto=!config.auto;previousContext=null;save();followContext()};
 }
 function readLayout(){
@@ -176,7 +194,7 @@ const pair=(label,value,style='')=>'<div class="pair"><span>'+escapeText(label)+
 const stack=rows=>'<div class="bars">'+rows.join('')+'</div>';
 const list=rows=>'<div class="scroll">'+rows.join('')+'</div>';
 function instruments(names){
-  return stack(names.map(k=>controlRow(k,fields[k][0],data[k]==null?'—':(k==='stance'?suitHud.stance()||'—':typeof data[k]==='number'?metric(k):data[k])+(fields[k][1]?' '+fields[k][1]:''))));
+  return stack(names.map(k=>controlRow(k,fields[k][0],data[k]==null||data[k]===''?'—':(k==='stance'?suitHud.stance()||'—':typeof data[k]==='number'?metric(k):data[k])+(fields[k][1]?' '+fields[k][1]:''))));
 }
 const metric=(k)=>data[k]==null?'—':Number(data[k].toFixed(2)).toLocaleString('en-US');
 function performancePanel(names){
@@ -185,20 +203,22 @@ function performancePanel(names){
 }
 function defence(){
   if(data.hull==null&&data.shields==null&&!data.faces?.length)return empty('No vehicle integrity data');
-  const names=data.faces?.length===1?['Bubble']:['Front','Rear','Left','Right'];
-  return shieldScope()+'<div class="integrity">'+bar('hull')+bar('shields')+'</div><div class="shieldFaces">'+
-    (data.faces||[]).map((n,i)=>'<div>'+pair(names[i]||'Face '+(i+1),fmt(n)+'%',shieldTone(n))+track(n,true,shieldTone(n))+'</div>').join('')+'</div>';
+  const names=['Front','Rear','Left','Right'];
+  return shieldScope()+'<div class="integrity">'+bar('hull')+(data.faces?.length===1&&!navShieldsOff()?bar('shields').replace('Shields','Shields · '+shieldType()):bar('shields'))+'</div><div class="shieldFaces">'+
+    (data.faces?.length===1?[]:data.faces||[]).map((n,i)=>'<div>'+pair(names[i]||'Face '+(i+1),fmt(n)+'%',shieldTone(n))+track(n,true,shieldTone(n))+'</div>').join('')+'</div>';
 }
 function loadout(){
   if(!data.armament?.length)return empty('No weapon controls reported');
-  return '<div class="caption">'+fmt(data.preset)+'</div>'+list(data.armament.map((w,i)=>
-    '<div class="weapon"><small>'+String(i+1).padStart(2,'0')+' · '+(w.selected?'In group':'Standby')+'</small>'+
-    pair(w.name,w.ready?'Ready':w.powered?'Blocked':'Off',w.ready?'ok':'caution')+'</div>'));
+  return (data.preset?'<div class="caption">'+fmt(data.preset)+'</div>':'')+list(data.armament.map((w,i)=>
+    '<div class="weapon"><small>'+String(i+1).padStart(2,'0')+' · '+(w.selected?'In group':'Standby')+(weaponSize(w.name)?' · '+weaponSize(w.name):'')+'</small>'+
+    pair(weaponName(w.name),w.ready?'Ready':w.powered?'Blocked':'Off',w.ready?'ok':'caution')+'</div>'));
 }
 function route(){
   if(!data.travel&&!data.destination)return empty('No quantum drive data');
-  return '<div class="caption">'+fmt(data.travel)+'</div><strong class="feature">'+fmt(data.destination||'No destination')+'</strong>'+
-    stack([pair('Remaining',data.distance==null?'—':metric('distance')+' km'),pair('ETA',data.eta==null?'—':metric('eta')+' s'),bar('quantum')]);
+  const done=flightHud.trip(),q=quantumStatus();
+  return '<div class="caption">'+fmt(q?.words||data.travel)+'</div><strong class="feature">'+fmt(q?.place||data.destination||'No destination')+'</strong>'+
+    stack([pair('Remaining',data.distance==null?'—':metric('distance')+' km'),pair('ETA',data.eta==null?'—':metric('eta')+' s'),...(data.travel==='Traveling'?[pair('Speed',speedNow().text+(speedNow().value==null?'':' km/s'))]:[]),...(q?.phase==='align'?[quantumLevels(q)]:[]),
+      ...(done==null?[]:['<div>'+pair('Travelled',Math.round(done)+'%')+tripBar()+'</div>']),bar('quantum')]);
 }
 function position(){
   return '<div class="caption">Location hierarchy</div><strong class="feature">'+
@@ -210,12 +230,12 @@ function mission(){
   if(!c)return empty('Track a contract in the game to see its current objective here.');
   return '<div class="scroll"><div class="caption">'+fmt(c.giver)+'</div><strong class="feature">'+fmt(c.title)+'</strong>'+
     '<p>'+fmt(c.objective||'No active objective')+'</p></div><div>'+pair('Objectives',c.done+' / '+c.total)+track(c.total?100*c.done/c.total:0)+'</div>'+
-    (c.ends?pair('Deadline',new Date(c.ends).toLocaleString()):'');
+    (c.ends?pair('Deadline',new Date(c.ends).toLocaleString(undefined,{hour12:halfDay()})):'');
 }
 function warnings(){
   const names=['Power','Weapons','Thrusters','Shields','Cooling','Quantum','Radar','Proximity','Hit','Missile'];
   if(!data.alerts)return empty('No vehicle warning panel available');
-  return '<div class="warningsGrid">'+data.alerts.map((n,i)=>'<div class="item">'+names[i]+'<b class="'+(n>=5?'danger':n>=3?'caution':n===1?'ok':'off')+'">'+
+  return '<div class="warningsGrid">'+data.alerts.map((n,i)=>i===2&&thrustersHeld()?'<div class="item">'+names[i]+'<b class="off">Off in quantum</b></div>':'<div class="item">'+names[i]+'<b class="'+(n>=5?'danger':n>=3?'caution':n===1?'ok':'off')+'">'+
     (['—','Nominal','Off','Minor • flash','Minor','Major • flash','Major'][n]||'—')+'</b></div>').join('')+'</div>';
 }
 const screenWidgets={
@@ -235,7 +255,7 @@ const screenWidgets={
   position:{name:'Local space',size:[3,4],draw:position},
   mission:{name:'Tracked contract',size:[3,4],draw:mission},
   warnings:{name:'Annunciators',size:[3,4],draw:warnings},
-  events:{name:'Session events',size:[3,2],draw:()=>data.events?.length?list([...data.events].reverse().map(e=>pair(e.name.replace(/^Actor/,'').replace(/([a-z])([A-Z])/g,'$1 $2'),e.time))):empty('No seat or character events this session')},
+  events:{name:'Session events',size:[3,2],draw:()=>data.events?.length?list([...data.events].reverse().map(e=>pair(e.name.replace(/^Actor/,'').replace(/([a-z])([A-Z])/g,'$1 $2'),clockText(e.time)))):empty('No seat or character events this session')},
   timings:{name:'Frame timing',size:[3,3],draw:()=>performancePanel(['fps','frameMs','mainMs','renderMs','gpu'])},
   network:{name:'Network & server',size:[3,3],draw:()=>performancePanel(['ping','loss','serverFps','hitches'])},
   memory:{name:'Video memory',size:[3,3],draw:()=>performancePanel(['vram','budget'])+(data.budget?track(data.vram*100/data.budget,true):'')}
@@ -243,6 +263,71 @@ const screenWidgets={
 const mfdPages=['systems','flight','fuel','suit','drive','defence','loadout','pods','route','jump','events','network','assists','gunnery','warnings','condition','comms','service','landing'];
 const mfdNames={systems:'Power management',defence:'Ship status',loadout:'Weapons',assists:'Configuration'};
 function instrumentWindow(k){return {id:'instrument:'+k,label:mfdNames[k]||groups[k]}}
+// Up to eight saved groups. Stable slots let the host reuse remembered positions.
+const displayGroups=(()=>{
+  const key='edge-systems.displayGroups.v1',slots=8,most=4;
+  let chosen=[];
+  function read(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(!Array.isArray(saved))return [];
+      return saved.filter(g=>/^group:[1-8]$/.test(g?.id)&&Array.isArray(g.displays)).map(g=>
+        ({id:g.id,displays:g.displays.filter(k=>mfdPages.includes(k)).slice(0,most)})).filter(g=>g.displays.length);
+    }catch{return []}
+  }
+  function write(groups){
+    try{localStorage.setItem(key,JSON.stringify(groups));return true}
+    catch{notify('Display groups could not be saved.');return false}
+  }
+  function store(id,displays){
+    return write(read().map(g=>g.id===id?{id,displays}:g));
+  }
+  const names=g=>g.displays.map(k=>instrumentWindow(k).label).join(' + ');
+  const window=g=>({id:g.id,label:'Group '+g.id.slice(6)});
+  function draw(){
+    const groups=read(),full=groups.length>=slots;
+    $('groupOptions').replaceChildren(...mfdPages.map(k=>{
+      const at=chosen.indexOf(k);
+      const b=button(instrumentWindow(k).label,()=>{
+        if(at>=0)chosen.splice(at,1);
+        else if(chosen.length<most)chosen.push(k);
+        draw();
+      });
+      b.setAttribute('aria-pressed',String(at>=0));
+      b.classList.toggle('selected',at>=0);
+      b.disabled=at<0&&chosen.length>=most;
+      if(at>=0){const n=document.createElement('b');n.textContent=at+1;b.append(n)}
+      return b;
+    }));
+    $('groupInfo').textContent=full?'All '+slots+' groups are in use. Remove one to add another.':
+      'Choose 2 to '+most+' displays in the order you want them. '+chosen.length+' selected.';
+    $('groupOpen').disabled=full||chosen.length<2;
+    $('savedTitle').hidden=!groups.length;
+    $('savedGroups').replaceChildren(...groups.map(g=>{
+      const row=document.createElement('div');row.className='row';
+      const open=button(window(g).label+' · '+names(g),()=>{$('groupPicker').close();send('popout',window(g))});
+      const remove=button('Remove',()=>{write(read().filter(o=>o.id!==g.id));draw()});
+      remove.ariaLabel='Remove '+window(g).label;
+      row.append(open,remove);return row;
+    }));
+  }
+  function init(){
+    $('groupDisplays').onclick=()=>{
+      if(!host||pinned||editing)return;
+      $('instrument').close();chosen=[];draw();show('groupPicker');
+    };
+    $('groupOpen').onclick=()=>{
+      const groups=read();
+      const slot=Array.from({length:slots},(_,i)=>'group:'+(i+1)).find(id=>!groups.some(g=>g.id===id));
+      if(!slot||chosen.length<2)return;
+      const group={id:slot,displays:chosen};
+      if(!write([...groups,group]))return;
+      $('groupPicker').close();
+      send('popout',window(group));
+    };
+  }
+  return {key,read,store,window,init};
+})();
 function openInstrument(k){
   if(!host||editing||!mfdPages.includes(k)||pinned?.startsWith('instrument:'))return;
   if(pinned)send('instrument',{display:k});
@@ -262,6 +347,11 @@ function mfdContent(p){
 }
 function stepMfd(p,step){
   p.display=mfdPages[(mfdPages.indexOf(p.display||'systems')+step+mfdPages.length)%mfdPages.length];
+  keepDisplay();
+}
+// Pop-outs never write the layout. A group keeps its own displays.
+function keepDisplay(){
+  if(pinned?.startsWith('group:'))displayGroups.store(pinned,page.items.map(p=>p.display));
   if(pinned)render();else save();
 }
 const tuning=new WeakMap();
@@ -285,13 +375,13 @@ function mfdShip(){
   const gauge=(k,label)=>'<div class="sideGauge '+readingTone(k)+'"><b>'+metric(k)+(data[k]==null?'':'%')+
     '</b><div><i style="height:'+pct(data[k])+'%"></i></div>'+label+'</div>';
   const ready=data.armament?.length?data.armament.filter(w=>w.ready).length+' / '+data.armament.length:'—';
-  const faces=(data.faces||[]).map((n,i)=>'<span class="'+shieldTone(n)+'">'+
-    (data.faces.length===1?'All':['Fwd','Aft','Port','Stbd'][i])+' '+fmt(n)+'%</span>').join('');
+  const faces=(data.faces?.length===1?[]:data.faces||[]).map((n,i)=>'<span class="'+shieldTone(n)+'">'+
+    ['Fwd','Aft','Port','Stbd'][i]+' '+fmt(n)+'%</span>').join('');
   return '<div class="title">'+vector.icon('shields')+'Integrity <small>Weapons ready '+ready+'</small>'+
     '<button class="shipView" aria-label="Switch ship view">'+(followShip?'Follow':'Top')+' ⇄</button></div>'+
     '<div class="shipReadouts">'+pair('Gimbals',data.gimbals==null?'—':data.gimbals==='On'?'Fixed':'Free')+pair('Group',data.preset||'—')+'</div>'+
     '<div class="statusScope">'+gauge('hydrogen','H₂')+shieldScope(followShip)+gauge('quantum','QT')+'</div>'+
-    '<div class="integrity">'+bar('hull')+bar('shields')+'</div><div class="sectorLine">'+faces+'</div>';
+    '<div class="integrity">'+bar('hull')+bar('shields')+'</div><div class="sectorLine">'+(faces||'<span>'+shieldType()+'</span>')+'</div>';
 }
 function mfdBody(p){
   if(!p.display||p.display==='systems')return powerPanel();
@@ -304,12 +394,13 @@ function mfdBody(p){
 function chooseInstrument(p){
   $('separateInstrument').checked=false;
   $('separateInstrument').parentElement.hidden=!host;
+  $('groupDisplays').hidden=!host||!!pinned;
   $('instruments').replaceChildren(...mfdPages.map(k=>{
     const b=button(instrumentWindow(k).label,()=>{
       $('instrument').close();
       if($('separateInstrument').checked)return openInstrument(k);
       p.display=k;
-      if(pinned)render();else save();
+      keepDisplay();
     });
     instrumentShortcut(b,k);
     b.classList.toggle('selected',p.display===k);return b;

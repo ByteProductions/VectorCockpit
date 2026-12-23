@@ -6,6 +6,8 @@
 
 Enabled toggles work with one tap, including shields, thrusters, weapons and main power. A tap can cut thrust or disable shields immediately. Eject, self-destruct and jettison still require confirmation.
 
+To choose the switches on the right of the Vector Flight deck, tap **Actions → Flight controls**. Pick up to seven in the order you want, then **Apply**. **Defaults** restores Gear, VTOL, Lights, Coupled, Limiter, Cruise and ESP. A switch works only when your ship reports it and the current connection lists its command. Choosing a control never sends a command. The Gear warning on the Landing display still appears if you remove Gear.
+
 **Vector** is the default Flight deck. Use **Grid** to see your editable panel layout and **Vector** to switch back. Editing panels opens the grid and saves changes there. Existing custom layouts open in Grid. Existing local profiles retain their layouts, planner and saved game link.
 
 ### Ground vehicles
@@ -48,11 +50,40 @@ One tap sends one unmodified key press and release through Windows. A listed SDK
 
 ### Ship warnings and controls
 
-While seated, the footer shows the highest-priority ship warning. **Missile warning** and **Incoming missile** correspond to the game's minor and major MISL states. The SDK does not identify a separate lock or launch. **Projectile hit** comes from HIT. The HUD also warns at 25% hull or below and shows proximity alerts. Enable **Speak live ship warnings** in Display settings for local Windows speech from the main window only. Repeated alerts are rate limited.
+While seated, the footer shows the highest-priority ship warning. **Missile warning** and **Incoming missile** correspond to the game's minor and major MISL states. The SDK does not identify a separate lock or launch. **Projectile hit** comes from HIT. The HUD also warns at 25% hull or below and shows proximity alerts. **Shields down** appears when every reported face of a powered shield reaches zero. **Pull up** appears in flight when radar altitude divided by descent rate is under five seconds and you are descending faster than 20 m/s. **Oxygen low** appears below 20% where the game reports no breathable air, including on foot. Urgent warnings also appear in large text on the main window: a major missile warning while it is reported, others for four seconds. Turn off large text or the low altitude warning in Display settings. Enable **Speak live ship warnings** in Display settings for local Windows speech from the main window only. Repeated alerts are rate limited.
 
-A brief highlight marks a falling shield face or hull reading. Shield loss alone cannot tell you what caused it or the direction of fire. Quantum streaks appear during reported travel. These effects respect Windows reduced motion.
+Shield walls show the layout and charge the game reports. **360°** ships have one charge for every side, shown as one closed ring. **Front / back** ships have two walls and **Quadrant** ships have four with separate charges. Walls fade as charge drops and become a dashed outline at zero.
+
+When a shield face loses charge, an amber ripple travels inward from that section of the ring. A falling hull reading highlights the hull gauge. Shield loss alone cannot tell you what caused it or the direction of fire. A major missile warning lights the edge of the display red. While a quantum drive aligns, two rings around the ship close with the reported spool (violet) and calibration (cyan). During a jump, one ring fills with the distance covered. Streaks appear during reported travel. The route line names each stage: **Spooling**, **Calibrating**, **Ready to jump**, **In quantum** and **Cooling down**. Calibration takes only a few seconds. During a jump the speed readouts switch to km/s, worked out from the distance left because the game's own speed stops updating. A dash means there is not enough data yet. If a jump stops well short of its target, **Jump cut short** appears for up to 12 seconds with the distance covered. The live readings do not give a reason. With the log reader on, it stays quiet when you cancelled, and shows **Possible interdiction** when the game mentions a jammer and gives no other reason. Treat it as a hint, because the game can repeat the reason from an earlier jump. The game names the target only while aligning or travelling, so a marker you are only aiming at is not shown. In NAV mode, the optional log reader can show the last route you selected before that, when the game writes it to the log. A jump switches the normal thrusters off, so **THR** shows as off instead of a fault until the jump ends. The game does not report a locked target or what you are looking at. The jump ring appears when the display saw the jump begin, and the route line shows **Arrived** for eight seconds after a completed jump. These effects respect Windows reduced motion.
 
 While seated, open **Controls → Shared layout** and copy the layout for the current ship. Use **Edit panels** to customize that copy. Returning to the same reported vehicle name selects it automatically. Other variants keep the shared layout until you create a copy for them. **Ship layout → Use shared layout** keeps the copy for later. No layout grants command or keyboard permission.
+
+### Ship wheel and emote wheel
+
+Tap the ship drawing to open the **ship wheel**. Small corner brackets mark the area. It works on Flight, Weapons, Alerts and MFD Ship Status in the main window while you are in a ship seat. **Follow** below the ship still changes the view. On foot, tap **Emotes** beside the suit to open the **emote wheel**.
+
+1. Tap a group in the inner ring. This sends nothing to the game.
+2. Tap an action in the outer ring. One tap sends one action.
+3. Tap **Close** in the middle when you finish.
+
+The ship wheel has Flight, Assists, Power, Weapons, Landing, Scan & QT, Seat mode, Industry and Emergency. It stays open so you can change several settings, and closes when you leave the seat. Switches show the state the game reports. A dim action is unavailable in the current state. Groups with no listed action are hidden. **Emergency** actions, hail, docking and loading area requests ask you to confirm. Actions outside the wheel remain in the **Actions** list.
+
+The emote wheel has Greet, Signal, Celebrate, Taunt and Mood, and closes after each emote. New emotes from a game update appear under **More**. Both wheels need game buttons enabled when you connect.
+
+Each group has its own color and each action its own icon. After you have used three different actions, a **Most used** group shows your top six. The counts stay on this PC, and Emergency actions are never included.
+
+### What the colors mean
+
+| Color | Meaning |
+|---|---|
+| Green | Reported on, ready or at a good level |
+| Yellow or orange | Caution, or a level below 50% |
+| Red | Warning, or a level below 20% |
+| Your accent color | Shields, controls and plain information |
+
+Guns show their product name, such as **CF-337 Panther Repeater**, with their size. The list was checked against [Star Citizen Wiki](https://api.star-citizen.wiki) on 23 December 2026. A gun added later shows its maker and type until the list is updated.
+
+The footer line sums up the reported warning lamps and levels, such as **Caution · Shields**. The game does not say why the weapon lamp is on, so the line adds what your guns report, such as **Weapons (all guns ready)** or **Weapons (1 blocked)**. **No faults reported** means the game sent none. It is not a promise that everything works. On Foot scales show where a reading sits. Green on **Core temp** marks the usual human range, because the game does not report its own limits.
 
 ### Ship display and windows
 
@@ -60,7 +91,11 @@ The catalog contains 125 hull schematics. Several variants share a silhouette. T
 
 Flight and the shield displays select an approximate 3D schematic from the [local hull catalog](ui/fleet.js) using the vehicle name reported by the game. The catalog groups related variants and alternative spellings. These drawings use original geometry and share components. They are not scale models. If no entry matches, the HUD shows **Diagram unavailable** and keeps the reported shield readings. No ship files are fetched or extracted.
 
-**Follow** on Flight and MFD Ship Status responds to changes in compass heading, including turns in a hover. It estimates bank from turn rate and pitch from climb or descent relative to speed. Speed streaks and exhaust show motion and thrust. Tap **Follow** to switch to a fixed **Top** view. This preference is shared across windows. The SDK supplies no absolute pitch or roll, so a pure roll or a turn with no reported heading change cannot be reproduced. Landing levels the schematic. A dash for radar altitude means no usable range reading.
+**Follow** on Flight and MFD Ship Status estimates bank from compass turns, including turns in a hover. In a ship, heading shows a dash away from planets and moons, because a compass has no north there. Turns do not bank the drawing until the game reports altitude again. Climbing, descending, accelerating, braking and boosting change the viewing angle. Light moves across the hull while the shield ring stays fixed. Nose angle comes from vertical speed and total speed, so it holds through a steady climb or dive above about 80 m/s. It is limited at low speed or with the gear down, where a vertical descent is usually lift thrust. The SDK supplies no absolute pitch or roll. The view cannot show a roll that you hold, a nose angle while stationary or a turn with no reported heading change. Bank eases back to level after a turn ends. Landing levels the schematic. The projector pad, light and moving scan line are decoration.
+
+Red panels show how much hull is missing. At 58% hull, about 42% of the panels are red. The SDK gives one hull percentage, so the red panels do not show where you were hit. At 0% the drawing breaks into an outline. A dash for radar altitude means no usable range reading.
+
+Tap **Follow** to switch to a fixed **Top** view. This preference is shared across windows. Demo mode cycles through simulated maneuvers in Follow unless Windows reduced motion is enabled.
 
 Tap **Service** on Flight or MFD for a read-only checklist of **Repair**, **Restock**, **Refuel Quantum** and **Refuel Hydrogen**. After 0.75 seconds of consistent landed readings, the button counts services to check. It flags integrity below 100%, each fuel at or below the configured threshold and one Restock if either Decoy or Noise is empty. Restock also covers ammunition and missiles. Check those in game because the SDK does not supply their counts. A clear badge does not mean all weapons are full. Percentages are rounded to whole numbers. Change the 25% default under **Display settings → Landing fuel reminder**. Missing readings show a dash and do not count. Request services and check availability and prices in the game's vehicle maintenance app. The checklist updates as telemetry changes. Choose **Ship service** in the MFD picker or the panel editor to keep it visible.
 
@@ -68,15 +103,17 @@ Some ships report zero fuel with engines off. The gauges show a dash for those r
 
 Choose **Landing** in the MFD picker or panel editor for radar height, vertical speed and a 0–100 m height scale. **Gear up** appears when descending at or below 100 m with retracted gear and the ship reports it is airborne. The scale measures terrain below the ship. Gear, VTOL, lights and ATC use the same available actions as Flight. No action runs automatically.
 
-Right-click a tab or choose **Screens → Open in a separate window** and tap a tab. Drag the new window to another monitor. Each tab can have one extra window. The main window keeps its tabs and controls the single shared connection. Other windows stay on their selected tab through seat changes. They share planner edits. Choose MFD slots in the main window for persistent changes. Pop-out slot changes are temporary. Closing the main window closes its pop-outs.
+Right-click the screen name to give that screen its own window. You can also tap the screen name, check **Open in a separate window** and tap a screen. Drag the new window to another monitor. Each tab can have one extra window. The main window keeps its tabs and controls the single shared connection. Other windows stay on their selected tab through seat changes. They share planner edits. Choose MFD slots in the main window for persistent changes. Pop-out slot changes are temporary. Closing the main window closes its pop-outs.
 
 To keep **Power management** or another instrument on a second screen, tap any MFD display name, check **Open in a separate window**, then tap the instrument. With a mouse, right-click a display name or a choice in the picker. Each of the 19 instruments can have one independent window. Changing the original slot leaves the separate instrument in place. Its buttons use the main window's existing permissions.
+
+To keep several instruments in one window, tap any MFD display name, then **Group displays**. Tap 2 to 4 displays in the order you want and choose **Open window**. The layout adapts to wide, square and tall windows. Use the arrows or display names inside the group to change it. Changes save with that group. You can keep eight groups. **Remove** deletes a saved group and closes its window.
 
 Pop-outs remember their last position and size locally in `%LOCALAPPDATA%\EdgeSystems\panels.json`. Enable **Reopen pop-outs at launch** in Display settings to reopen visible tabs and instruments left open when the main window closed. Close a pop-out individually to leave it out of the next startup. A missing monitor falls back to a window on the primary display.
 
 ## On Foot and local history
 
-**Personal systems** shows overall health and a pulse animation timed to the reported heart rate. The trend shows up to 30 seconds of actual readings. A missing or zero pulse stops the animation. Unsafe air appears red and a positive ambient radiation reading appears yellow. **Light**, **Wipe visor** and **Emotes** use the current SDK action list. The wheel shows up to eight emotes per page. Each selection requests one action, with no keyboard fallback. The SDK must report walking or EVA with menus closed.
+**Personal systems** shows overall health and a pulse animation timed to the reported heart rate. The trend shows up to 30 seconds of actual readings. A missing or zero pulse stops the animation. Unsafe air appears red and a positive ambient radiation reading appears yellow. **Light**, **Wipe visor** and **Emotes** use the current SDK action list. The wheel sorts emotes into groups. Each selection requests one action, with no keyboard fallback. The SDK must report walking or EVA with menus closed.
 
 To add history, open the connection dialog, check **Read my local LIVE Game.log**, then **Connect**. This option starts off and saves on this PC. Tap **Log** for **Equipment**, **Ships** or **Injuries**. To turn it off, uncheck the option and reconnect.
 
@@ -90,12 +127,12 @@ Health, oxygen, nutrition, hydration, hull, shields, fuel and boost turn yellow 
 
 **Shields · NAV** shows a muted 0% when Navigation mode reports the shield system off, all reported faces are empty and the shield indicator has no fault. In SCM, depleted shields show red again. A shield fault keeps the normal warning colors in either mode.
 
-Tap **Screens** for all 16 tabs, or use the arrows next to the screen name. **Auto on** follows on foot and EVA, piloting, driving, turret duty and mining. A previously saved **Auto off** setting stays off until you tap it. Manually selected views stay open until the next transition. Leave Auto off for a fixed view. The original layout remains in a separate settings key. An edited On Foot page is retained alongside the expanded preset.
+Tap the screen name at the top for all 16 screens, or use the arrows beside it. **Auto on** follows on foot and EVA, piloting, driving, turret duty and mining. A previously saved **Auto off** setting stays off until you tap it. Manually selected views stay open until the next transition. Leave Auto off for a fixed view. The original layout remains in a separate settings key. An edited On Foot page is retained alongside the expanded preset.
 
 | Screen | What works here | Limits |
 |---|---|---|
 | Flight, Ground, Systems | Vehicle state, instruments, route, countermeasures, power indicators, shields and alerts | Ship drawings are approximate. Power indicators do not allocate power. |
-| On Foot | Whole-body health, pulse trend, environment, quick controls, emote wheel and objective | The suit is a schematic. Equipment and injury history require the optional log reader. |
+| On Foot | Whole-body health, pulse trend, environment, quick controls, grouped emote wheel and objective | The suit is a schematic. Its pulse line follows the reported BPM and is not a medical trace. With the optional log reader, it marks the last recorded injury for each body part, carried long guns, sidearm and melee weapon, and names the item in hand. The log does not record treatment. Tap **Clear** after healing. |
 | MFD | Four independent panels with 19 choices and individual windows. Tap the name at the bottom to choose a display, or the arrows to cycle. **Comms** offers reported ATC, loading, hail and docking controls. | No contacts or active call data. |
 | Weapons, Alerts, Navigation | Weapon and preset readiness, individual shield faces, warning states, session events and quantum travel | Values depend on the vehicle and crew station |
 | Contracts | Last reported objective and progress of the tracked contract | No catalog of every held mission or reward |
@@ -136,6 +173,8 @@ The **Refinery ready** badge appears in the footer of every open dashboard windo
 - Select **Edit panels**, then tap a panel to change its widget, label, size or position. The miniature grid lets you tap a starting cell. Gray cells are in use. Red indicates an invalid placement.
 - Drag onto free space or swap two equal-sized panels. **Hide panel** keeps it in **+ Panel** on that tab. Tap **Done** after editing.
 - For more space use the sliders icon → **+ New tab** → **Apply**, then select the new tab. Choose **Custom readings** for any four supported fields. Individual readings with a scale can use a number, dial or bar. Speed and G-force dials use visual reference scales of 1,400 m/s and 12 G. Numeric readings can exceed those scales.
+- For a 12-hour or 24-hour clock, open the sliders icon, set **Clock** and tap **Apply**. Log, injury and order times follow it.
+- For easier reading, open the sliders icon, set **Text size** to 115% or 130% and tap **Apply**. Labels, lists and buttons grow in every window. Large readings such as speed and the header controls keep their size, and text in tight panels grows only as far as it fits.
 - The sliders icon also controls the header name, font, accent, background and tab visibility, order and names. Layout changes save on this computer.
 - For commands, enable **Game Telemetry Actions** in the game and **Enable game buttons** when connecting. Add a **Touch button** on **Controls** or another tab. Choose one action from the game's list. Read the command carefully before tapping. Each deliberate tap requests one action. The game can reject it. No macros or automated actions. Demo commands are simulated. Saved buttons only work when the connected game lists the same command. A hold duration is available for commands the game marks holdable.
 - Keep Star Citizen in front while using the touchscreen. HUD buttons, command lists and pop-out panels block window activation and WebView keyboard focus during ordinary taps. Tapping a text field or picker, or editing panels, allows keyboard focus. Return to the game after typing.
@@ -146,6 +185,7 @@ The **Refinery ready** badge appears in the footer of every open dashboard windo
 
 - **Game connection.** Telemetry stays on your device over `127.0.0.1:2942`. The app does not capture the game screen, upload logs or write game files. The optional LIVE log reader keeps summaries in memory during the connection.
 - **Local storage.** Layouts, planner entries, cached recipes and preferences stay in `%LOCALAPPDATA%\EdgeSystems` for compatibility with earlier builds. **Remember on this PC** protects the passphrase with Windows DPAPI for your account. Use **Forget link** to remove it. To reset all settings, close the app and move that folder aside. Keep backups private.
+- **Update check.** At launch, and when you tap **Check now**, the app asks GitHub for the public Vector Cockpit release list. GitHub sees your IP address and the app name. No install ID, game data or usage is sent, and nothing is downloaded or installed by itself. Turn it off under **Display settings → Check GitHub for a new version at launch**. The download total shown there is GitHub's own count of release ZIPs, not a count of people or active installs.
 - **Optional downloads.** Updating blueprints or looking up missions contacts [Star Citizen Wiki](https://api.star-citizen.wiki/blueprints). The service sees your IP address and the requested page number or public blueprint ID. Searches and tracked recipes stay local.
 
 For help or general privacy questions, contact ByteProductions through [GitHub Issues](https://github.com/ByteProductions/VectorCockpit/issues). Issues are public. Leave out credentials, logs and personal information. [Report security concerns privately](https://github.com/ByteProductions/VectorCockpit/security/advisories/new).
@@ -163,6 +203,6 @@ The tests use a loopback game simulator and an isolated WebView2 profile. Set `E
 
 ### Browser demo
 
-The [interactive demo](https://byteproductions.github.io/VectorCockpit/) runs on GitHub Pages. Six scenarios use simulated telemetry, a sample planner and fictional recipes. Buttons change the simulation. The demo has no game connection, passphrase field, file import or online catalog. All changes stay in memory until the page reloads.
+The [interactive demo](https://byteproductions.github.io/VectorCockpit/) runs on GitHub Pages. Seven scenarios use simulated telemetry, a sample planner and fictional recipes. Buttons change the simulation. The demo has no game connection, passphrase field, file import or online catalog. All changes stay in memory until the page reloads.
 
 To build the static site from the repository root, run `node demo/build.mjs` with a current version of Node.js. The builder uses only built-in modules and requires an empty output directory. It defaults to `dist/demo`. Serve that directory with a local HTTP server to test it. The public site serves only the generated files at the root of the separate `gh-pages` branch.

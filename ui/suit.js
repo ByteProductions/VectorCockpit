@@ -12,26 +12,64 @@ const suitHud=(()=>{
   '<g class="plates" stroke-width=".75" stroke-linejoin="round">'+armor+'<g transform="scale(-1 1)">'+armor+'</g>'+
   '<path d="M-12 14Q0 10 12 14L11 23 5 26H-5L-11 23Z" fill="#04121d"/><path d="M-9 17 5 16M-8 19H1" opacity=".6"/>'+
   '<path d="M-8 53 0 50 8 53 6 60H-6ZM-5 105H5V113H-5Z" fill="#081723"/></g>'+
-  '<circle class="heartHalo" cx="11" cy="61" r="10" fill="currentColor" stroke="none"/><circle cx="11" cy="61" r="2" fill="currentColor"/></svg>';
+  '<g class="carried"></g><path class="suitScan" d="M-46 0H46"/>'+
+  '<circle class="heartHalo" cx="11" cy="61" r="10" fill="currentColor" stroke="none"/><circle cx="11" cy="61" r="2" fill="currentColor"/><g class="wounds"></g></svg>';
+ // The figure faces you, so its left side is on the right of the drawing.
+ const bodyParts={Head:[0,17],Chest:[0,68],Torso:[0,96],'Left Arm':[36,84],'Right Arm':[-36,84],'Left Leg':[13,166],'Right Leg':[-13,166]};
+ const longGun='<path d="M0 -8V-34H3V-8L6 -4V20L3 24V44H-3V30L-6 26V0L-3 -8Z"/>';
+ const gear={'Rack 1':'<g transform="translate(-31 42) rotate(-16)">'+longGun+'</g>','Rack 2':'<g transform="translate(31 42) rotate(16)">'+longGun+'</g>',
+  Sidearm:'<path d="M-26 124h9v5h-4v12h-6v-12Z"/>',Melee:'<path d="M20 124h5v9l-2 13-3-13Z"/>'};
+ const steady='M0 18H36L40 14 44 18H50L53 21 58 3 63 27 66 18H75Q80 10 85 18H120';
+ let dismissed='';
  const quick=[
    ['toggle_flashlight','Light','M4 20 15 9l6 6-11 11H4ZM14 11l5 5M21 8l4-4M25 12l5-1M17 5l1-4'],
    ['visor_wipe','Wipe visor','M3 9Q16 2 29 9l-4 14q-9 4-18 0ZM8 17q8-6 16 0M16 24l6-8'],
    ['emotes','Emotes','M4 16a12 12 0 1 0 24 0 12 12 0 1 0-24 0M11 13v-3m10 3v-3M10 19q6 7 12 0']
  ];
  const history=[];
- let wheelIndex=0,book='equipment',lastBook='';
+ let book='equipment',lastBook='';
  const stance=()=>({OnFoot:'On foot',Eva:'EVA',Seated:'Seated'})[data.stance]||'';
  const ready=()=>!editing&&(mode==='Demo'||(mode==='Live'&&data.suitReady));
  const emotes=()=>actions.filter(n=>/^emote_[a-z0-9_]+$/i.test(n));
  function draw(){
    const buttons=quick.map(([id,label,path])=>'<button disabled data-suit="'+id+'"><svg viewBox="0 0 32 32" class="ic"><path d="'+path+'"/></svg>'+label+'</button>').join('');
-   return '<div class="suitLine"><span></span><b></b></div><div class="suitBody">'+
+   return '<div class="suitLine"><span></span><b></b></div><div class="suitHand" hidden></div><div class="suitBody">'+
     '<div class="pulseBlock"><svg class="pulseIcon" viewBox="0 0 20 20"><path d="'+icons.suit+'"/></svg><b></b><small>BPM</small>'+
+    '<svg class="beatLine" viewBox="0 0 120 30" aria-hidden="true"><path pathLength="100"/></svg>'+
     '<svg class="trend" viewBox="0 0 120 40" preserveAspectRatio="none" aria-label="Recent heart rate"><polyline fill="none" stroke="currentColor" stroke-width="2"/></svg>'+
-    '<small class="sampleNote"></small></div>'+graphic+'<div class="suitKeys">'+buttons+'</div></div>'+
+    '<small class="sampleNote"></small></div>'+graphic+'<div class="suitKeys">'+buttons+'</div></div><div class="suitLog" hidden><span></span><button data-dismiss>Clear</button></div>'+
     '<div class="suitHealth">'+bar('health')+'</div>';
  }
+ // The log records an injury when it happens, never when it is treated.
+ function injuries(){
+   const log=data.journal,found=new Map();
+   if(log?.status!=='Local log')return [];
+   for(const e of log.injuries){
+     const stamp=[e.time,e.label,e.value].join('/');
+     if(stamp===dismissed)break;
+     const tier=/^Tier ([123])$/.exec(e.value)?.[1];
+     if(bodyParts[e.label]&&tier&&!found.has(e.label))found.set(e.label,{part:e.label,tier,time:e.time,stamp});
+   }
+   return [...found.values()];
+ }
+ function dismiss(){dismissed=injuries()[0]?.stamp||dismissed;refresh(true)}
+ function overlay(card){
+   const hurt=injuries(),items=data.journal?.status==='Local log'?data.journal.equipment:[];
+   const stamp=JSON.stringify([hurt,items,config.clock]);
+   if(card.suitStamp===stamp)return;
+   card.suitStamp=stamp;
+   card.querySelector('.carried').innerHTML=items.map(e=>gear[e.label]||'').join('');
+   card.querySelector('.wounds').innerHTML=hurt.map(({part,tier})=>'<g class="wound tier'+tier+'" transform="translate('+bodyParts[part].join(' ')+')">'+
+     '<circle class="woundWave" r="9"/><circle r="8"/><text y="3.6">'+tier+'</text></g>').join('');
+   const hand=card.querySelector('.suitHand'),held=items.filter(e=>/hand$/.test(e.label));
+   hand.hidden=!held.length;
+   hand.textContent=held.length?'In hand · '+held.map(e=>logName(e.value)).join(', '):'';
+   const log=card.querySelector('.suitLog');
+   log.hidden=!hurt.length;
+   log.firstChild.textContent=hurt.length?'Logged '+clockText(hurt[0].time,false)+' · '+hurt.map(e=>e.part+' T'+e.tier).join(', '):'';
+ }
  function reset(){
+   dismissed='';
    history.length=0;close();$('journalView').close();
    $('journalRows').replaceChildren();lastBook='';
  }
@@ -45,10 +83,15 @@ const suitHud=(()=>{
    while(history.length&&now-history[0].at>30000)history.shift();
  }
  function update(card){
-   const active=ready(),pulse=data.pulse>0?Math.round(data.pulse):null;
+   const active=ready(),pulse=data.pulse>0?Math.round(data.pulse):data.pulse===0&&data.health===0?0:null;
    const body=card.querySelector('.suitBody');
    body.className='suitBody '+readingTone('health');
    body.classList.toggle('beating',!!pulse);
+   body.classList.toggle('flatline',pulse===0);
+   body.classList.toggle('exposed',data.air==='Unsafe');
+   const wave=card.querySelector('.beatLine path'),shape=pulse?steady:pulse===0?'M0 18H120':'';
+   if(wave.getAttribute('d')!==shape)wave.setAttribute('d',shape);
+   overlay(card);
    if(pulse)body.style.setProperty('--beat',60/pulse+'s');
    card.querySelector('.suitLine span').textContent=data.location||'—';
    card.querySelector('.suitLine b').textContent=stance()||'—';
@@ -65,29 +108,12 @@ const suitHud=(()=>{
      b.classList.toggle('interactive',!b.disabled);
    }
  }
- function wheel(){
-   const names=emotes(),total=Math.ceil(names.length/8);
-   if(!total||!ready()){close();return}
-   wheelIndex=(wheelIndex+total)%total;
-   $('wheelPage').textContent=(wheelIndex+1)+' / '+total;
-   $('prevEmotes').disabled=$('nextEmotes').disabled=total===1;
-   $('wheel').replaceChildren(...names.slice(wheelIndex*8,wheelIndex*8+8).map((name,i)=>{
-     const b=button(name.slice(6).replaceAll('_',' '),e=>{
-       if(!e.isTrusted||!ready()||!actions.includes(name))return;
-       close();requestCommand(name,false,0,true);
-     });
-     b.dataset.emote=name;
-     b.style.left=(50+37*Math.sin(i*Math.PI/4))+'%';
-     b.style.top=(50-39*Math.cos(i*Math.PI/4))+'%';
-     return b;
-   }));
- }
  function journal(){
    const log=data.journal;
    $('journalButton').hidden=!log||editing;
    if(!log){if($('journalView').open)$('journalView').close();return}
    if(!$('journalView').open)return;
-   const rows=log[book],stamp=JSON.stringify([log.status,book,rows]);
+   const rows=log[book],stamp=JSON.stringify([log.status,book,rows,config.clock]);
    if(stamp===lastBook)return;
    lastBook=stamp;
    for(const b of $('journalTabs').children)b.classList.toggle('selected',b.dataset.book===book);
@@ -96,19 +122,18 @@ const suitHud=(()=>{
      flights:'Recent local ship events. Fuel estimates use unspecified game units.',
      injuries:'Injury notifications. Treatment may have changed your condition.'
    })[book]:log.status;
-   $('journalRows').innerHTML=rows.length?rows.map(e=>pair(e.label+' · '+e.time,e.value)).join(''):empty('No matching entries');
+   $('journalRows').innerHTML=rows.length?rows.map(e=>pair(e.label+' · '+clockText(e.time),book==='injuries'?e.value:logName(e.value))).join(''):empty('No matching entries');
  }
  function init(){
-   $('prevEmotes').onclick=()=>{wheelIndex--;wheel()};
-   $('nextEmotes').onclick=()=>{wheelIndex++;wheel()};
    $('grid').addEventListener('click',e=>{
+     if(e.target.closest('[data-dismiss]')){dismiss();return}
      const id=e.target.closest('[data-suit]')?.dataset.suit;
      if(!id||!e.isTrusted||!ready())return;
-     if(id==='emotes'&&emotes().length){wheelIndex=0;wheel();show('gestures')}
+     if(id==='emotes'&&emotes().length)emoteWheel.open();
      else if(actions.includes(id))requestCommand(id,false,0,true);
    });
    $('journalButton').onclick=()=>{book=page.id==='foot'?'equipment':'flights';show('journalView');journal()};
    for(const b of $('journalTabs').children)b.onclick=()=>{book=b.dataset.book;journal()};
  }
- return {init,draw,update,reset,close,sample,stance,journal};
+ return {init,ready,emotes,draw,update,reset,close,sample,stance,journal};
 })();

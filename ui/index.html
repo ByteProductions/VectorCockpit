@@ -20,13 +20,14 @@
 <script defer src="tools.js"></script>
 <script defer src="blueprints.js"></script>
 <script defer src="controls.js"></script>
+<script defer src="names.js"></script>
+<script defer src="wheels.js"></script>
 <script defer src="vector.js"></script>
 <script defer src="cockpit.js"></script>
 </head>
 <body>
 <header>
   <div class="brand"><svg viewBox="0 0 56 42"><path d="M1 4h13l14 21L42 4h13L28 41zM20 4h16l-8 13z"/></svg><strong id="brand"></strong></div>
-  <button id="browse" title="All screens">Screens ▾</button>
   <button id="prev" aria-label="Previous screen">←</button>
   <span id="ordinal"></span>
   <nav id="tabs"></nav>
@@ -69,16 +70,16 @@
   <div id="journalTabs"><button data-book="equipment">Equipment</button><button data-book="flights">Ships</button><button data-book="injuries">Injuries</button></div>
   <div class="scroll" id="journalRows"></div>
 </dialog>
-<dialog id="gestures" aria-label="Emotes">
-  <div id="wheel"></div>
-  <div class="wheelCenter">
-    <h2>Emotes</h2>
-    <div><button id="prevEmotes" aria-label="Previous emotes">‹</button><span id="wheelPage"></span><button id="nextEmotes" aria-label="Next emotes">›</button></div>
-    <button data-close>Close</button>
-  </div>
+<dialog id="gestures" class="radial" aria-label="Emotes">
+  <div class="wheelInfo"><h2>Emotes</h2><b class="wheelGroup"></b><p class="wheelNote" aria-live="polite"></p></div>
+  <div class="wheelFrame"><svg class="dial" viewBox="-330 -330 660 660"></svg><button data-close>Close</button></div>
+</dialog>
+<dialog id="shipWheel" class="radial" aria-label="Ship wheel">
+  <div class="wheelInfo"><h2>Ship wheel</h2><b class="wheelGroup"></b><p class="wheelNote" aria-live="polite"></p></div>
+  <div class="wheelFrame"><svg class="dial" viewBox="-330 -330 660 660"></svg><button data-close>Close</button></div>
 </dialog>
 <dialog id="palette">
-  <div class="row"><h2>Game actions</h2><button id="inspect">Inspect game</button><button data-close>Back</button></div>
+  <div class="row"><h2>Game actions</h2><button id="flightKeys">Flight controls</button><button id="inspect">Inspect game</button><button data-close>Back</button></div>
   <div class="fields"><select id="category" aria-label="Command group"></select><input id="filter" type="search" placeholder="Find an action" aria-label="Find an action"></div>
   <p id="actionInfo"></p><div id="commandList" class="scroll"></div>
   <button id="enable" hidden>Connection settings</button>
@@ -94,8 +95,20 @@
 </dialog>
 <dialog id="chooser"><div class="row"><h2>All screens</h2><label class="check"><input type="checkbox" id="separate">Open in a separate window</label><button data-close>Back</button></div><div id="choices"></div></dialog>
 <dialog id="instrument">
-  <div class="row"><h2>Select display</h2><label class="check"><input id="separateInstrument" type="checkbox">Open in a separate window</label><button data-close>Back</button></div>
+  <div class="row"><h2>Select display</h2><label class="check"><input id="separateInstrument" type="checkbox">Open in a separate window</label><button id="groupDisplays">Group displays ↗</button><button data-close>Back</button></div>
   <div id="instruments"></div>
+</dialog>
+<dialog id="keyPicker" aria-labelledby="keyTitle">
+  <div class="row"><h2 id="keyTitle">Flight controls</h2><button id="keyReset">Defaults</button><button data-close>Cancel</button><button id="keySave" class="primary">Apply</button></div>
+  <p id="keyCount" role="status"></p>
+  <div id="keyOptions" class="pickRow"></div>
+</dialog>
+<dialog id="groupPicker" aria-labelledby="groupTitle">
+  <div class="row"><h2 id="groupTitle">Group displays</h2><button data-close>Back</button><button id="groupOpen" class="primary">Open window</button></div>
+  <p id="groupInfo" role="status"></p>
+  <div id="groupOptions" class="pickRow"></div>
+  <h3 id="savedTitle">Saved groups</h3>
+  <div id="savedGroups"></div>
 </dialog>
 <dialog id="blueprintView" aria-labelledby="blueprintTitle">
   <div class="row"><h2 id="blueprintTitle">Blueprint catalog</h2><button id="wikiUpdate">Update database</button><button data-close autofocus>Close</button></div>
@@ -113,7 +126,8 @@
   <section id="orderList"></section>
 </dialog>
 <dialog id="entry"><h2 id="entryTitle"></h2><div id="inputs" class="fields"></div><div id="orderTotals" hidden></div><p id="entryError"></p><div class="row"><button data-close>Cancel</button><button id="record" class="primary">Save</button></div></dialog>
-<footer><span id="status"></span><strong id="flightWarning" role="status" hidden></strong><div id="annunciators"></div><button id="refineryReady" aria-live="polite" hidden></button><div id="summary"></div><span id="stats"></span><time></time></footer>
+<footer><span id="status"></span><span id="systemState"></span><strong id="flightWarning" role="status" hidden></strong><div id="annunciators"></div><button id="updateReady" hidden></button><button id="refineryReady" aria-live="polite" hidden></button><div id="summary"></div><span id="stats"></span><time></time></footer>
+<div id="alertBanner" aria-hidden="true" hidden><span></span></div>
 <dialog id="link">
   <h2>Game telemetry</h2>
   <p>In Star Citizen, open Options → Comms, FOIP, VR &amp; Head Tracking. Set Game Telemetry to Yes and Local Services Access to Local Only.</p>
@@ -152,14 +166,25 @@
   <div class="fields">
     <label>Callsign<input id="name" maxlength="18"></label>
     <label>Typeface<select id="font"><option>Bahnschrift</option><option>Segoe UI</option><option>Consolas</option></select></label>
+    <label>Text size<select id="textSize"><option value="100">100%</option><option value="115">115%</option><option value="130">130%</option></select></label>
+    <label>Clock<select id="clockStyle"><option value="24">24-hour</option><option value="12">12-hour</option></select></label>
     <label>Accent<input type="color" id="accent"></label>
     <label>Background<input type="color" id="base"></label>
   </div>
   <label class="check"><input type="checkbox" id="voice">Speak live ship warnings with the local Windows voice</label>
+  <label class="check"><input type="checkbox" id="largeAlerts">Show urgent warnings in large text</label>
+  <label class="check"><input type="checkbox" id="lowAltitude">Warn when descending fast near the ground</label>
   <label class="check"><input type="checkbox" id="restoreWindows">Reopen pop-outs at launch</label>
+  <div id="updateBox"><label class="check"><input type="checkbox" id="updates">Check GitHub for a new version at launch</label><button id="updateCheck">Check now</button><span id="updateInfo" role="status"></span></div>
   <label>Landing fuel reminder<select id="serviceFuel"><option value="10">10% or less</option><option value="20">20% or less</option><option value="25">25% or less</option><option value="35">35% or less</option><option value="50">50% or less</option></select></label>
   <h3>Tabs</h3><div id="pages"></div>
   <div class="row"><button id="newTab">+ New tab</button><button data-close>Cancel</button><button class="primary" id="saveStyle">Apply</button></div>
+</dialog>
+<dialog id="updateView">
+  <h2>New version</h2>
+  <p id="updateText"></p>
+  <p>This opens the GitHub release page in your browser. Close Vector Cockpit, then extract the new ZIP to a new folder. Your layouts and settings stay on this PC.</p>
+  <div class="row"><button data-close>Later</button><button id="updateOpen" class="primary">Open release page</button></div>
 </dialog>
 <dialog id="panel">
   <h2>Panel editor</h2>

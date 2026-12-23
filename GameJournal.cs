@@ -30,7 +30,7 @@ internal sealed class GameJournal(string path)
     static readonly Regex Nav=Pattern(@"\| ([a-z0-9_]{1,90}_\d+)\[\d+\]\|CSCItemNavigation::\w+\|");
     static readonly Regex Fuel=Pattern(@"Successfully calculated route to \S+ fuel estimate (\d+(?:\.\d+)?)");
     static readonly Regex Injury=Pattern(@"Added notification ""[a-z]+ Injury Detected - (Left Arm|Right Arm|Left Leg|Right Leg|Torso|Chest|Head) - Tier ([123])\b");
-    string? login,route,lastReader;
+    string? login,route,lastReader,abort;
     long offset,created;
     string tail="";
     bool skipLong;
@@ -56,7 +56,7 @@ internal sealed class GameJournal(string path)
     }
 
     void ClearSession(){
-        slots.Clear();flights.Clear();injuries.Clear();route=null;login=null;
+        slots.Clear();flights.Clear();injuries.Clear();route=null;login=null;abort=null;
     }
     void Rewind(){
         ClearSession();offset=0;tail="";skipLong=false;
@@ -147,6 +147,15 @@ internal sealed class GameJournal(string path)
             Nav.Match(text).Groups[1].Value==route){
             Add(flights,new(time,"Quantum arrival",Name(route[..route.LastIndexOf('_')])));
             route=null;
+        }
+        // The drive reports why it stopped, then the exit reason. That second field can describe an earlier jump, so it only counts alone.
+        else if(text.StartsWith("<QT Abort Reason ",StringComparison.Ordinal))abort=text;
+        else if(text.StartsWith("<QT Replica Abort In Flight>",StringComparison.Ordinal)){
+            var why=abort?.StartsWith("<QT Abort Reason Engage Toggle>",StringComparison.Ordinal)==true?"Cancelled":
+                abort?.StartsWith("<QT Abort Reason Spool Changed>",StringComparison.Ordinal)==true?"Drive shut down":
+                text.Contains("LastExitReason: Interdiction",StringComparison.Ordinal)?"Possible interdiction":"Unknown reason";
+            Add(flights,new(time,"Jump cut short",why));
+            abort=null;
         }
         else if(text.Contains("Injury Detected",StringComparison.Ordinal) && Injury.Match(text) is {Success:true} injury)
             Add(injuries,new(time,injury.Groups[1].Value,"Tier "+injury.Groups[2].Value));

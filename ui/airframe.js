@@ -41,7 +41,8 @@ const airframe=(()=>{
   }
   return faces;
 })();
-const motion={key:null,bank:0,pitch:0,turn:0,climb:0,frame:0,last:0};
+const motion={key:null,bank:0,pitch:0,turn:0,climb:0,surge:0,frame:0,last:0};
+const reduceShipMotion=matchMedia('(prefers-reduced-motion: reduce)');
 // A speed cue, independent of attitude. No direction of travel is supplied.
 const speedLines='<g class="speedLines" aria-hidden="true">'+[-1,1].map(side=>
   [38,56,72].map((dx,i)=>'<path d="M'+(160+side*dx)+' '+(67+i*7)+'v'+(100-i*14)+
@@ -52,25 +53,60 @@ function sampleMotion(v,now){
   const key=active?v.ship:null;
   const reset=!key||motion.key!==key||motion.seat!==v.seat||now-motion.sample>1000||now<motion.sample;
   const heading=Number.isFinite(v.heading)&&v.heading>=0&&v.heading<=360?v.heading:null;
+  const speed=Number.isFinite(v.speed)&&v.speed>=0?v.speed:null;
+  const dt=Math.max(.04,(now-motion.sample)/1000);
   if(reset){
-    Object.assign(motion,{key,seat:v.seat,bank:0,pitch:0,turn:0,changed:now});
+    Object.assign(motion,{key,seat:v.seat,bank:0,pitch:0,turn:0,changed:now,surge:0});
   }else if(heading===null||motion.heading===null){
     motion.turn=0;
   }else if(heading!==motion.heading){
     // Heading describes rotation even in a stationary hover. Include the first
     // change after a long straight leg, and take the short path across north.
-    const dt=Math.max(.04,(now-motion.sample)/1000);
     const delta=(heading-motion.heading+540)%360-180;
-    motion.turn=Math.abs(delta)<65?Math.tanh(delta/(dt*30))*.76:0;
+    motion.turn=Math.abs(delta)<65?Math.tanh(delta/(dt*26))*.82:0;
     motion.changed=now;
   }
+  // A short change in viewing angle on speed changes, including straight-line braking.
+  // Hold across repeated SDK readings, then let the view settle.
+  if(reset||speed===null||motion.speed===null||v.travel==='Traveling'||motion.travel!==v.travel){
+    motion.surge=0;
+  }else if(Math.abs(speed-motion.speed)>.08){
+    motion.surge=Math.tanh((speed-motion.speed)/(dt*24));
+    motion.impulse=now;
+  }
+  motion.speed=speed;
+  motion.travel=v.travel;
   motion.heading=heading;
   if(now-motion.changed>260)motion.turn=0;
-  motion.climb=active&&Number.isFinite(v.climb)&&v.speed>.5?
-    Math.max(-.48,Math.min(.62,Math.atan2(v.climb,Math.max(4,v.speed))*.95)):0;
+  // The flight path angle, held for as long as the climb or dive lasts. A slow vertical
+  // descent is usually lift thrust, not a nose-down attitude, so limit it at low speed.
+  const path=active&&Number.isFinite(v.climb)&&speed>.5?Math.asin(Math.max(-1,Math.min(1,v.climb/speed))):0;
+  const range=v.gear==='Deployed'?.35:.35+.85*Math.max(0,Math.min(1,(speed-25)/55));
+  motion.climb=Math.max(-range,Math.min(range,path));
   motion.sample=now;
 }
-function projectedShip(bank,pitch,boost,mesh=airframe,yaw=0,thrust=0){
+// Two-sided key light. The hand-built mirrored panels have mixed winding.
+const hullLight=['#071c29','#0b3147','#12516a','#22728a'].map(hex=>{
+  const rgb=hex.slice(1).match(/../g).map(n=>parseInt(n,16));
+  return Array.from({length:16},(_,i)=>'rgb('+rgb.map((n,j)=>
+    Math.round(n*(.65+i*.06)+[29,59,69][j]*(i/15)**5)).join(',')+')');
+});
+const burntLight=['#2a0d12','#5e1a20','#96302c','#c4513a'].map(hex=>{
+  const rgb=hex.slice(1).match(/../g).map(n=>parseInt(n,16));
+  return Array.from({length:16},(_,i)=>'rgb('+rgb.map(n=>Math.round(n*(.65+i*.06))).join(',')+')');
+});
+// The game reports one hull percentage, not where hits landed. Scatter the same share of
+// panels evenly, in a fixed order, so damage reads as an amount and never as a location.
+const scatter=i=>(Math.imul(i+1,2654435761)>>>0)/4294967296;
+const hullDamage=()=>Number.isFinite(data.hull)?1-pct(Math.round(data.hull))/100:0;
+function facetColor(tone,[a,b,c],light4=hullLight){
+  const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2];
+  const u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2];
+  const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u;
+  const light=Math.abs(.47*nx+.79*ny+.38*nz)/(Math.hypot(nx,ny,nz)||1);
+  return light4[tone][Math.round(light*15)];
+}
+function projectedShip(bank,pitch,boost,mesh=airframe,yaw=0,thrust=0,damage=0){
   const cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(.64+pitch),sp=Math.sin(.64+pitch);
   const cy=Math.cos(yaw),sy=Math.sin(yaw);
   function project([x,y,z]){
@@ -79,44 +115,71 @@ function projectedShip(bank,pitch,boost,mesh=airframe,yaw=0,thrust=0){
     const depth=forward*cp-h*sp,k=400/(490+depth);
     return [160+u*k,109-(h*cp+forward*sp)*k,depth];
   }
-  const colors=['#071c29','#0b3147','#12516a','#22728a','#ebffff',boost?'#ffb54d':'#56ecff'];
-  return mesh.map(({vertices,tone})=>{
+  const lost=damage>=1;
+  return mesh.map(({vertices,tone},index)=>{
     const points=vertices.map(project);
     if(tone===5&&thrust>0){
       const [x,y,z]=vertices[2];
-      points[2]=project([x,y,z-thrust*11]);
+      points[2]=project([x,y,z-thrust*16]);
+    }
+    if(lost){
+      const x=points.reduce((n,p)=>n+p[0],0)/points.length-160,y=points.reduce((n,p)=>n+p[1],0)/points.length-109;
+      const push=.12+scatter(index)*.3;
+      for(const p of points){p[0]+=x*push;p[1]+=y*push}
     }
     const path=points.map(([x,y])=>x.toFixed(1)+','+y.toFixed(1)).join(' ');
+    const color=tone===5?(boost?'#ffb54d':'#56ecff'):tone===4?'#ebffff':facetColor(tone,points,scatter(index)<damage?burntLight:hullLight);
+    const jet=tone===5?' class="jet" stroke="'+color+'"':'';
+    if(lost)return {depth:0,shape:tone>3?'':'<polygon class="wreck" points="'+path+'"/>'};
     return {depth:points.reduce((n,p)=>n+p[2],0)/points.length,
-      shape:'<polygon points="'+path+'" fill="'+colors[tone]+'" stroke-width="'+(tone===5?1.7:.75)+'"/>'};
+      shape:'<polygon'+jet+' points="'+path+'" fill="'+color+'" stroke-width="'+(tone===5?1.7:.68)+'"/>'};
   }).sort((a,b)=>b.depth-a.depth).map(f=>f.shape).join('');
 }
 function drawMotion(now){
   motion.frame=0;
+  if(!followShip)return;
+  // Cap geometry work while interpolating, even on high refresh rate monitors.
+  if(now-motion.last<31&&motion.svg&&motion.ship===data.ship&&motion.mode===mode){
+    motion.frame=requestAnimationFrame(drawMotion);
+    return;
+  }
   const nodes=document.querySelectorAll('.airframe');
   if(!nodes.length)return;
   const profile=fleet.lookup(data.ship);
   if(!profile)return;
-  const demoView=mode==='Demo';
+  const demoView=mode==='Demo'&&!reduceShipMotion.matches&&data.speed>0&&data.landed!=='On';
   const fresh=mode==='Live'&&motion.key&&now-motion.sample<1000;
   const turning=fresh&&now-motion.changed<=260?motion.turn:0;
-  const bank=demoView?.21:turning,pitch=fresh?motion.climb:0;
-  const thrust=fresh?Math.round(Math.max(0,Math.min(1,data.thrust||0))*20)/20:0;
-  const smooth=1-Math.exp(-Math.min(90,Math.max(0,now-motion.last))/115);
+  const push=fresh&&now-motion.impulse<260?motion.surge:0;
+  const t=now*Math.PI/5000;
+  const transit=data.travel==='Traveling';
+  const thrust=demoView ? .55+.4*Math.cos(2*t) : fresh?Math.max(0,Math.min(1,data.thrust||0)):0;
+  const boost=!!(fresh&&data.boosting);
+  const bank=demoView?Math.sin(t)*(transit ? .16 : .62):turning;
+  const pitch=demoView ? .09+.21*Math.sin(2*t+.6) : fresh?
+    Math.max(-1.25,Math.min(.93,motion.climb+push*.22+thrust*.13+(boost ? .08 : 0))):0;
+  const smooth=demoView||!fresh||reduceShipMotion.matches?1:1-Math.exp(-Math.min(100,Math.max(0,now-motion.last))/135);
+  const elapsed=now-motion.last;
   motion.last=now;
-  motion.bank+=(bank-motion.bank)*smooth;
+  motion.ship=data.ship;
+  motion.mode=mode;
+  // Ease out of a turn slowly. The game reports heading, never the roll angle itself.
+  const settle=smooth<1&&Math.abs(bank)<Math.abs(motion.bank)?1-Math.exp(-Math.min(100,Math.max(0,elapsed))/900):smooth;
+  motion.bank+=(bank-motion.bank)*settle;
   motion.pitch+=(pitch-motion.pitch)*smooth;
-  const stamp=[profile.label,motion.bank.toFixed(3),motion.pitch.toFixed(3),data.boosting,thrust].join('/');
+  const yaw=motion.bank*.96+(demoView ? .22*Math.cos(t) : 0);
+  const damage=hullDamage();
+  const stamp=[profile.label,motion.bank.toFixed(3),motion.pitch.toFixed(3),yaw.toFixed(3),boost,thrust.toFixed(2),damage].join('/');
   if(motion.stamp!==stamp){
     motion.stamp=stamp;
-    motion.svg=projectedShip(motion.bank,motion.pitch,data.boosting,profile.faces,demoView?0:motion.bank*.72,thrust);
+    motion.svg=projectedShip(motion.bank,motion.pitch,boost,profile.faces,yaw,thrust,damage);
   }
   for(const el of nodes)if(el.pose!==stamp){el.innerHTML=motion.svg;el.pose=stamp}
-  if(Math.abs(bank-motion.bank)+Math.abs(pitch-motion.pitch)>.003||turning)
+  if(demoView||Math.abs(bank-motion.bank)+Math.abs(pitch-motion.pitch)>.003||turning||push)
     motion.frame=requestAnimationFrame(drawMotion);
 }
 function updateMotion(){
-  const moving=followShip&&mode==='Live'&&motion.key&&performance.now()-motion.sample<1000&&
+  const moving=followShip&&(mode==='Demo'||mode==='Live'&&motion.key&&performance.now()-motion.sample<1000)&&
     data.travel!=='Traveling'&&Number.isFinite(data.speed)&&data.speed>3;
   for(const el of document.querySelectorAll('.speedLines')){
     el.style.display=moving?'inline':'none';
@@ -129,8 +192,12 @@ function updateMotion(){
       }
     }
   }
+  // Refreshing a panel replaces its drawing. Keep the projector in step with the clock.
+  for(const el of document.querySelectorAll('.holo')){
+    if(!el.style.getPropertyValue('--at'))el.style.setProperty('--at',-(performance.now()%12000)+'ms');
+  }
   if(!motion.frame&&followShip)drawMotion(performance.now());
-  else if(motion.frame&&followShip){
+  if(motion.frame&&followShip){
     // A live instrument refresh may have replaced the SVG between paint frames.
     for(const el of document.querySelectorAll('.airframe:empty')){
       if(el.ownerSVGElement.dataset.hull===motion.stamp?.split('/')[0]){
@@ -144,3 +211,4 @@ function toggleShipView(){
   localStorage.setItem('edge-systems.shipView',followShip?'follow':'top');
   refresh(true);
 }
+reduceShipMotion.addEventListener('change',updateMotion);

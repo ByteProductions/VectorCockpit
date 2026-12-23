@@ -63,6 +63,18 @@ const icons = {
   gravity:'M10 1v13M4 8l6 6 6-6M2 18h16',
   radiation:'M10 9a1 1 0 1 0 .01 0M6 10H1Q1 5 6 2l2 5M14 10h5q0-5-5-8l-2 5M8 13l-3 5h10l-3-5',
   events:'M6 5h13M6 10h13M6 15h13M1 5h2M1 10h2M1 15h2',
+  outside:'M6 12V4a2 2 0 1 1 4 0v8a4 4 0 1 1-4 0M15 3v6m-3-3h6',
+  pressure:'M3 15a8 8 0 1 1 14 0M10 12l4-5M3 15h3m8 0h3',
+  jurisdiction:'M10 2 3 5v5q0 5 7 8 7-3 7-8V5ZM7 10h6',
+  location:'M10 18Q4 11 4 8a6 6 0 0 1 12 0q0 3-6 10M10 6a2 2 0 1 0 .1 0',
+  gforce:'M10 2v16M5 7l5-5 5 5M3 13h4m6 0h4',
+  radar:'M2 17h16M10 2v10m-4-4 4 4 4-4',
+  condition:'M4 2h12v16H4ZM7 7l2 2 4-4M7 14h6',
+  destination:'M5 18V2h11l-3 4 3 4H5',
+  distance:'M2 10h16M5 7l-3 3 3 3m10-6 3 3-3 3',
+  eta:'M10 2a8 8 0 1 0 .1 0M10 5v5l4 2',
+  custom:'M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-4 1v4',
+  action:'M10 2v10M6 8l4 4 4-4M3 17h14',
   brief:'M3 2h14v16H3ZM6 6h8M6 10h8M6 14h5',
   vehicle:'M2 13 10 3l8 10-8-3zM10 10v8',drive:'m2 15 8-8 8 8M4 9l6-6 6 6',
   altitude:'m1 16 6-11 5 8 3-5 4 8z',heading:'M10 1a9 9 0 1 0 .01 0M6 14l2-6 6-2-2 6z',
@@ -88,7 +100,8 @@ const shieldTone=n=>navShieldsOff()?'shieldStandby':levelTone(n);
 function readingTone(k){
   if(k==='shields')return shieldTone(data.shields);
   if(k==='air'&&data.air==='Unsafe'||k==='intoxication'&&data[k]===3)return 'levelCritical';
-  if((k==='radiation'||k==='intoxication')&&data[k]>0)return 'levelLow';
+  if(k==='air'&&data.air==='Safe')return 'levelGood';
+  if((k==='radiation'||k==='intoxication'||k==='crime')&&data[k]>0)return 'levelLow';
   return reserves.has(k)?levelTone(data[k]):'';
 }
 function bar(k){
@@ -137,10 +150,11 @@ function content(p){
     const state=keyStatus(p);
     return head+'<button class="action" '+(editing||!state.enabled?'disabled':'')+'>'+escapeText(state.label)+'</button>';
   }
-  const metricName=k==='drive'?'speed':k, v=data[metricName], [,unit,max]=fields[metricName];
+  const metricName=k==='drive'?'speed':k, jump=metricName==='speed'&&data.travel==='Traveling'?speedNow():null;
+  const v=jump?jump.value:data[metricName], unit=jump?jump.unit:fields[metricName][1], max=jump?0:fields[metricName][2];
   const amount=max?100*v/max:0, dial=k==='drive'||p.format==='dial';
   const tone=readingTone(metricName);
-  return head+'<div class="read '+(dial?'large':'')+(typeof v==='string'?' words':'')+'"><b class="'+tone+'">'+fmt(v,metricName)+'</b><small>'+escapeText(unit)+'</small>'+(dial?arc(amount):'')+'</div>'+
+  return head+'<div class="read '+(dial?'large':'')+(typeof v==='string'?' words':'')+'"><b class="'+tone+'">'+(jump?jump.text:fmt(v,metricName))+'</b><small>'+escapeText(unit)+'</small>'+(dial?arc(amount):'')+'</div>'+
     (k==='drive'?bar('boost'):p.format==='bar'?track(amount,true,tone):secondary(k));
 }
 function button(text,fn){
@@ -153,6 +167,7 @@ function refresh(afterTap=false){
   syncMining();
   service.update();
   suitHud.journal();
+  wheels.update();
   flightStrip();
   for(const card of $('grid').querySelectorAll('article')){
     const p=vector.items()[card.dataset.index];
@@ -165,7 +180,7 @@ function refresh(afterTap=false){
       continue;
     }
     // Replacing a pressed button during a telemetry update can swallow its touch release.
-    if(!afterTap&&card.querySelector('button:active'))continue;
+    if(!afterTap&&card.querySelector('button:active,.shipTap:active'))continue;
     const html=vector.draw(p);
     if(card.lastContent!==html){
       const top=card.querySelector('.scroll')?.scrollTop;
@@ -183,12 +198,22 @@ function refresh(afterTap=false){
   flightHud.draw(performance.now());
   updateMotion();
 }
+// Readings arrive as 24-hour text. The chosen style changes only how they are shown.
+const halfDay=()=>config.clock==='12';
+function clockText(text,seconds=true){
+  const [,h,m,s]=/^(\d\d):(\d\d)(?::(\d\d))?$/.exec(text??'')||[];
+  if(h==null)return text??'';
+  const tail=':'+m+(seconds&&s?':'+s:'');
+  return halfDay()?(h%12||12)+tail+(h<12?' AM':' PM'):h+tail;
+}
+const textScale=()=>[115,130].includes(config.textSize)?config.textSize:100;
 function render(){
   decks.prepare();
   vector.prepare();
   for(const [prop,id] of [['--bg','base'],['--a','accent'],['--font','font']]) document.documentElement.style.setProperty(prop,config[id]);
+  document.documentElement.style.setProperty('--text',textScale()/100);
   $('brand').textContent=config.name;
-  $('tabs').replaceChildren(...(pinned?[page]:config.pages.filter(p=>!p.hidden)).map(p=>tabButton(p,()=>selectPage(p))));
+  $('tabs').replaceChildren(...(pinned?[page]:config.pages.filter(p=>!p.hidden)).map(screenTab));
   $('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
   $('auto').setAttribute('aria-pressed',String(!!config.auto));
   $('auto').textContent=config.auto?'Auto on':'Auto off';
@@ -387,7 +412,10 @@ function drawTabs(){
 }
 $('style').onclick=()=>{
   $('serviceFuel').value=config.serviceFuel??25;
+  $('textSize').value=textScale();
+  $('clockStyle').value=halfDay()?'12':'24';
   for(const k of ['voice','restoreWindows'])$(k).checked=config[k]===true;
+  for(const k of ['largeAlerts','lowAltitude','updates'])$(k).checked=config[k]!==false;
   for(const k of ['name','font','accent','base'])$(k).value=config[k];
   tabs=structuredClone(config.pages);drawTabs();show('settings');
 };
@@ -395,14 +423,35 @@ $('newTab').onclick=()=>{tabs.push({name:'Custom '+(tabs.length+1),items:[]});dr
 $('saveStyle').onclick=()=>{
   if(!tabs.some(t=>!t.hidden)||tabs.some(t=>!t.name)){alert('Name each tab and keep at least one visible.');return}
   for(const k of ['name','font','accent','base'])config[k]=$(k).value.trim()||defaults[k];
-  for(const k of ['voice','restoreWindows'])config[k]=$(k).checked;
+  for(const k of ['voice','restoreWindows','largeAlerts','lowAltitude','updates'])config[k]=$(k).checked;
   config.serviceFuel=Number($('serviceFuel').value);
+  config.textSize=Number($('textSize').value);
+  config.clock=$('clockStyle').value;
   if(!config.voice)send('voice',{cue:'stop'});
   config.pages=tabs;page=tabs.find(p=>!p.hidden&&p.id===page.id&&p.name===page.name)||tabs.find(p=>!p.hidden);
-  $('settings').close();save();
+  $('settings').close();save();tick();
 };
 $('fill').onclick=()=>host?send('fill'):document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 $('exit').onclick=()=>send('close');
+function checkUpdate(manual){
+  if(manual){$('updateInfo').textContent='Checking…';$('updateCheck').disabled=true}
+  send('update',{manual});
+}
+function showUpdate({manual,result}){
+  const newer=result.state==='newer';
+  $('updateCheck').disabled=false;
+  $('updateInfo').textContent=result.state==='failed'?'Could not reach GitHub. Try again later.':
+    (newer?'Version '+result.version+' is available':'Version '+result.current+' is up to date')+' · '+fmt(result.downloads)+(result.downloads===1?' download':' downloads');
+  if(result.state==='failed')return;
+  $('updateReady').hidden=!newer;
+  if(!newer)return;
+  $('updateReady').textContent='Update '+result.version;
+  $('updateText').textContent='Version '+result.version+' is available. You have '+result.current+'.';
+}
+$('updateCheck').onclick=()=>checkUpdate(true);
+$('updateCheck').disabled=!host;
+$('updateReady').onclick=()=>show('updateView');
+$('updateOpen').onclick=()=>{send('release');$('updateView').close()};
 $('exit').hidden=!host;
 let rememberedButtons=false,keySetup,committedKeys;
 $('controls').onchange=()=>{
@@ -465,6 +514,7 @@ function retrySaved(){
 }
 host?.addEventListener('message',({data:envelope})=>{
   if(envelope.type==='instrument'&&!pinned){openInstrument(envelope.display);return}
+  if(envelope.type==='update'){showUpdate(envelope);return}
   if(envelope.type==='notice'){notify(envelope.info);return}
   if(envelope.type==='panel'){
     if(!pinned&&!pinPanel(envelope.tab))return;
@@ -474,9 +524,11 @@ host?.addEventListener('message',({data:envelope})=>{
   }
   if(envelope.type==='link'){
     if(envelope.startup){
+      $('updateInfo').textContent='Version '+envelope.version;
+      if(config.updates!==false)checkUpdate(false);
       if(config.restoreWindows===true){
         const tabs=config.pages.filter(p=>p.id&&!p.hidden).map(p=>({id:p.id,label:p.name}));
-        send('restore',{tabs:tabs.concat(mfdPages.map(instrumentWindow))});
+        send('restore',{tabs:tabs.concat(mfdPages.map(instrumentWindow),displayGroups.read().map(displayGroups.window))});
       }
       keySetup={options:envelope.options,hints:envelope.hints};
       loadKeyHints(keySetup);
@@ -526,14 +578,14 @@ function tick(){
   flightHud.draw(performance.now());
   if(service.expire(performance.now()))refresh();
   if(motion.key&&performance.now()-motion.sample>1000){motion.key=null;updateMotion()}
-  document.querySelector('time').textContent=new Date().toLocaleTimeString('en-GB');
+  document.querySelector('time').textContent=clockText(new Date().toLocaleTimeString('en-GB'));
   refinery.tick();
   if(doorSample&&performance.now()-doorSample.at>1000){doorSample=null;refresh()}
 }
 window.addEventListener('storage',e=>{
   if(e.key===headKey)document.querySelectorAll('.fracture .workbench').forEach(fracture);
   if(e.key==='edge-systems.shipView'){followShip=e.newValue!=='top';refresh()}
-  if(e.key===key&&pinned&&pinPanel(pinned))render();
+  if((e.key===key||e.key===displayGroups.key&&pinned?.startsWith('group:'))&&pinned&&pinPanel(pinned))render();
   if(e.key===bookKey&&e.newValue){
     if($('entry').open){$('orePad').close();$('entry').close();notify('Planner changed in another window. Reopen the entry to edit.')}
     book=JSON.parse(e.newValue);
@@ -550,8 +602,11 @@ $('miningButton').onclick=()=>{
 service.init();
 decks.init();
 initScreens();
+displayGroups.init();
+flightKeys.init();
 initControls();
 suitHud.init();
+wheels.init();
 tick();setInterval(tick,1000);
 setSource('Demo');
 send('startup');

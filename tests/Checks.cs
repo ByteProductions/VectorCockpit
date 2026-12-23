@@ -31,6 +31,7 @@ class Game : GameTelemetryService.GameTelemetryServiceBase
     internal static volatile bool DoorActions, DoorsOpen, DoorsUnlocked, UnknownDoors;
     internal static volatile bool FreezeLocks, RejectLocks;
     internal static volatile bool AtcAvailable;
+    internal static volatile bool PingTap;
     internal static volatile bool SuitActions;
     internal static volatile bool PowerActions, RejectPriority;
     internal static volatile bool Serviced;
@@ -95,9 +96,14 @@ class Game : GameTelemetryService.GameTelemetryServiceBase
                 if(Maneuver!=0){
                     ship.Flight.State.IsLanded=false;
                     i.RadarAltitude=float.MaxValue;
+                    if(Maneuver!=7)i.Altitude=1200;
                     i.Speed=Maneuver==1?0:120;
                     i.Heading=(index*4)%360;
                     i.VerticalSpeedIndicator=Maneuver==2?50:0;
+                    if(Maneuver is 4 or 5 or 6){
+                        i.Heading=120;
+                        i.Speed=Maneuver==5?160:20;
+                    }
                     if(Maneuver==3){
                         i.RadarAltitude=42;
                         i.VerticalSpeedIndicator=-6.5f;
@@ -152,7 +158,7 @@ class Game : GameTelemetryService.GameTelemetryServiceBase
             if(RejectLocks)return Task.FromResult(new TriggerGameActionResponse{Status=TriggerGameActionStatus.Filtered});
             if(!FreezeLocks)DoorsUnlocked=!DoorsUnlocked;
         }
-        else if(r.ActionName=="v_invoke_ping"?Hold!=500:r.ActionName is not ("test_ping" or "v_lights" or "v_power_toggle_thrusters" or "v_power_toggle_shields" or "v_weapon_countermeasure_decoy_launch" or "v_weapon_countermeasure_noise_launch")||r.HasHoldMs)throw new InvalidOperationException();
+        else if(r.ActionName=="v_invoke_ping"?Hold!=(PingTap?null:500u):r.ActionName is not ("test_ping" or "v_lights" or "v_power_toggle_thrusters" or "v_power_toggle_shields" or "v_weapon_countermeasure_decoy_launch" or "v_weapon_countermeasure_noise_launch")||r.HasHoldMs)throw new InvalidOperationException();
         return Task.FromResult(new TriggerGameActionResponse{Status=TriggerGameActionStatus.Ok});
     }
 }
@@ -294,6 +300,28 @@ class Checks
         return result;
     }
 
+    static string Releases(string tag,string extra="")=>
+        "[{\"tag_name\":\""+tag+"\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"App.zip\",\"download_count\":7},{\"name\":\"App.zip.sha256\",\"download_count\":90}]}"+extra+"]";
+    static async Task CheckUpdates()
+    {
+        var now=new Version(1,1,0);
+        const string later=",{\"tag_name\":\"v9.0.0\",\"draft\":false,\"prerelease\":true,\"assets\":[]},{\"tag_name\":\"v8.0.0\",\"draft\":true,\"prerelease\":false,\"assets\":[]},{\"tag_name\":\"nightly\",\"draft\":false,\"prerelease\":false,\"assets\":[]}";
+        var newer=Updates.Read(Releases("v1.10.0",later),now);
+        if(newer is not {state:"newer",version:"1.10.0",downloads:7})throw new Exception("Update comparison "+newer);
+        if(Updates.Read(Releases("v1.1.0"),now).state!="current"||Updates.Read(Releases("v1.0.9"),now).state!="current"||Updates.Read("[]",now).state!="failed")throw new Exception("Current version reported as old");
+        foreach(var bad in new[]{"{}","not json","[{}]"}){
+            Updates.TestSource=()=>Task.FromResult(bad);
+            if((await Updates.Check()).state!="failed")throw new Exception("Bad release list accepted");
+        }
+        Updates.TestSource=null;
+        Console.WriteLine("PASS release comparison, ZIP download count and bad replies");
+        if(Environment.GetEnvironmentVariable("EDGE_CHECK_UPDATES")=="1"){
+            var live=await Updates.Check();
+            if(live.state=="failed")throw new Exception("Live GitHub check failed");
+            Console.WriteLine("PASS live GitHub release list "+live);
+        }
+    }
+
     static void CheckBindings(string profile)
     {
         const string decoy="v_weapon_countermeasure_decoy_launch",noise="v_weapon_countermeasure_noise_launch";
@@ -339,12 +367,15 @@ class Checks
         for(int i=0;i<80&&app.Windows.Count<3;i++)await Task.Delay(100);
         var power=app.Windows.OfType<Cockpit>().Single(w=>w!=window&&w!=child);
         power.Width=531;power.Height=575;
+        await web.ExecuteScriptAsync("localStorage.setItem(displayGroups.key,JSON.stringify([{id:'group:1',displays:['fuel','landing']}]));send('popout',{id:'group:1',label:'Group 1'})");
+        for(int i=0;i<80&&app.Windows.Count<4;i++)await Task.Delay(100);
         await Task.Delay(700);
         var count=Game.Taps;
         window.Close();
         var saved=new PanelLayout(profile);
         if(!saved.WasOpen("mfd")||saved.WasOpen("social")||saved.Get("mfd")==null)
             throw new Exception("Window list at shutdown");
+        if(!saved.WasOpen("group:1"))throw new Exception("Display group missing at shutdown");
         if(!saved.WasOpen("instrument:systems"))throw new Exception("Detached power missing at shutdown");
         var placement=new PanelPosition("dummy",9000,-20,1100,510,false).Fit(new(-1920,0,1920,1080));
         if(placement.X!=-1100||placement.Y!=0)throw new Exception("Placement outside display");
@@ -354,12 +385,16 @@ class Checks
         for(int i=0;i<100;i++){
             var panel=app.Windows.OfType<Cockpit>().SingleOrDefault(w=>w.Title.EndsWith("   /   MFD"));
             var solo=app.Windows.OfType<Cockpit>().SingleOrDefault(w=>w.Title.EndsWith("   /   Power management"));
-            if(panel?.Content is WebView2CompositionControl v && v.CoreWebView2 is {} core &&
+            var group=app.Windows.OfType<Cockpit>().SingleOrDefault(w=>w.Title.EndsWith("   /   Group 1"));
+            if(group?.Content is WebView2CompositionControl gv && gv.CoreWebView2 is {} gw &&
+               await gw.ExecuteScriptAsync("pinned==='group:1'&&mode==='Live'&&page.items.map(p=>p.display).join()==='fuel,landing'")=="true" &&
+               panel?.Content is WebView2CompositionControl v && v.CoreWebView2 is {} core &&
                solo?.Content is WebView2CompositionControl sv && sv.CoreWebView2 is {} sw &&
                await sw.ExecuteScriptAsync("pinned==='instrument:systems'&&mode==='Live'&&!!document.querySelector('.powerBank')")=="true" &&
                await core.ExecuteScriptAsync("pinned==='mfd'&&mode==='Live'")== "true"){
                 if(Math.Abs(solo.Width-531)>2||Math.Abs(solo.Height-575)>2)throw new Exception("Compact placement lost");
                 Console.WriteLine("PASS independent power window restored beside full MFD");
+                Console.WriteLine("PASS display group restored with its own displays");
                 if(Math.Abs(panel.Width-950)>2||Math.Abs(panel.Height-401)>2||Game.Taps!=count)
                     throw new Exception($"Restored geometry or unexpected command {panel.Width} x {panel.Height}");
                 await CheckFocus(panel,true,"restored MFD tap protection");
@@ -386,6 +421,11 @@ class Checks
         async Task Tap(string selector,CoreWebView2? target=null)
         {
             target??=web;
+            // A dialog in another window can take longer than one fixed pause to open.
+            for(int n=0;await target.ExecuteScriptAsync("!!document.querySelector("+JsonSerializer.Serialize(selector)+")?.getClientRects().length")!="true";n++){
+                if(n==30)throw new Exception("Nothing to tap at "+selector);
+                await Task.Delay(100);
+            }
             var point=await target.ExecuteScriptAsync("(()=>{const {x,y,width,height}=document.querySelector("+JsonSerializer.Serialize(selector)+").getBoundingClientRect();return {x:x+width/2,y:y+height/2}})()");
             await target.CallDevToolsProtocolMethodAsync("Input.dispatchTouchEvent","{\"type\":\"touchStart\",\"touchPoints\":["+point+"]}");
             await target.CallDevToolsProtocolMethodAsync("Input.dispatchTouchEvent","{\"type\":\"touchEnd\",\"touchPoints\":[]}");
@@ -441,6 +481,43 @@ class Checks
         Pointer(0x247,buttonPoint);
         await Assert("followShip && hudTaps.length===3","new touch works after cancellation");
         input.Guard=null;
+        await CheckUpdates();
+        await Assert("$('updateInfo').textContent==='Version 1.2.0'","settings show this build's version");
+        await Assert("$('updateReady').hidden&&config.updates===undefined","no update notice before a check");
+        Updates.TestSource=()=>Task.FromResult(Releases("v99.0.0"));
+        await Assert("""
+            (()=>{
+              const kept=data,page0=page;
+              const names=[['GATS_BallisticGatling_S1_1020183900325','YellowJacket GT-210 Gatling','Size 1'],['KLWE_LaserRepeater_S3_1020183900355','CF-337 Panther Repeater','Size 3'],
+                ['APAR_BALLISTICGATLING_S4_1020183900323','Revenant Gatling','Size 4'],['KLWE_PlasmaThing_S2_New_1020183900323','Klaus & Werner Plasma Thing New','Size 2'],
+                ['ZZZZ_IonLance_S5_1020183900323','ZZZZ Ion Lance','Size 5'],['Laser repeater','Laser repeater','']];
+              const guns=names.every(([raw,name,size])=>weaponName(raw)===name&&weaponSize(raw)===size);
+              const gear=[['ksar rifle energy 01','Karna Rifle'],['klwe pistol energy 01 black01','Arclight Pistol'],['oct glasses 01 03 01','Octagon glasses'],['srvl combat medium helmet 01 01 01','srvl combat medium helmet'],
+                ['DRAK Buccaneer','Drake Buccaneer'],['OOC Stanton 2b Daymar','Daymar'],['test helmet','test helmet'],['0.125','0.125'],['','']].every(([raw,name])=>logName(raw)===name);
+              const seats=gear&&seatName('DRAK_Buccaneer_SCItem_Seat_Pilot_1020183900330')==='Pilot seat'&&seatName('CRUS_Star_Runner_Seat_Copilot')==='Copilot seat'&&seatName('Flight')==='Flight'&&seatName(null)==='';
+              data={...demo,role:'Pilot',seat:'DRAK_Buccaneer_SCItem_Seat_Pilot_1020183900330',preset:'',armament:names.map(([name])=>({name,ready:true,powered:true,selected:true}))};
+              selectPage(config.pages.find(p=>p.id==='weapons'));
+              const text=$('grid').innerText+$('stats').textContent,shown=text.toUpperCase().includes('CF-337 PANTHER REPEATER')&&!/\d{8}|SCITEM/i.test(text);
+              data=kept;selectPage(page0);
+              return guns&&seats&&shown;
+            })()
+            ""","weapon and seat names are readable and unknown items keep their words");
+        await Tap("#style");
+        await Assert("$('updates').checked","launch check is on by default");
+        await Js("$('updateCheck').scrollIntoView({block:'center'})");
+        await Tap("#updateCheck");
+        await Assert("$('updateInfo').textContent==='Version 99.0.0 is available · 7 downloads'&&$('updateReady').textContent==='Update 99.0.0'","manual check reports the new version and download count");
+        await Js("$('settings').close()");
+        await Tap("#updateReady");
+        await Assert("$('updateView').open&&$('updateText').textContent.includes('99.0.0')","footer notice opens the update window");
+        await Tap("#updateView [data-close]");
+        Updates.TestSource=()=>Task.FromResult("broken");
+        await Js("checkUpdate(true)");
+        await Assert("$('updateInfo').textContent.startsWith('Could not reach')&&!$('updateCheck').disabled","failed check says so and can be retried");
+        Updates.TestSource=()=>Task.FromResult(Releases("v1.0.0"));
+        await Js("checkUpdate(true)");
+        await Assert("$('updateReady').hidden&&$('updateInfo').textContent.includes('is up to date')","current version clears the notice");
+        Updates.TestSource=null;
         await Tap("#style");
         await Tap("#name");
         await CheckFocus(cockpit,false,"deliberate text entry enables keyboard focus");
@@ -488,6 +565,14 @@ class Checks
         await Tap("#layout");
         await Assert("$('grid').classList.contains('vectorFlight')","restore Vector");
         await Assert("[...document.querySelectorAll('.vehicle .shieldArc')].map(a=>a.dataset.face).join()==='front,back,left,right'","directional ship shield quadrants");
+        const string hullProbe="window.hullPoints=()=>Array.from(document.querySelectorAll('.airframe polygon:not(.jet)'),p=>p.getAttribute('points')).sort().join('|');";
+        await Js(hullProbe+"""
+            window.demoPose=hullPoints();
+            window.demoRing=document.querySelector('.shieldArc').innerHTML;
+            """);
+        await Task.Delay(290);
+        await Assert("demoPose.length>0 && (demoPose!==hullPoints())===!matchMedia('(prefers-reduced-motion: reduce)').matches && demoRing===document.querySelector('.shieldArc').innerHTML","demo moves hull independently of shield ring and respects reduced motion");
+        await Assert("hullLight.flat().every(c=>CSS.supports('color',c)) && [...document.querySelectorAll('.airframe polygon')].every(p=>getComputedStyle(p).fill!=='none')","facet lighting uses valid opaque colors");
         await Assert("""
             (()=>{
               const old=data;
@@ -534,6 +619,17 @@ class Checks
         await Js("data=demo;selectPage(config.pages.find(p=>p.id==='flight'))");
         await Assert("getComputedStyle(document.querySelector('.suit span:first-child b')).color==='rgb(237, 249, 255)'","recovered health clears the warning");
         await Assert("(()=>{const old=data.faces;data.faces=[0];const bubble=shieldScope();data.faces=[];const absent=shieldScope();data.faces=old;return bubble.includes('bubble')&&bubble.includes('#983846')&&!absent.includes('shieldArc')})()","depleted bubble distinct from missing shields");
+        await Assert("""
+            (()=>{
+              const old=data,draw=faces=>{data={...demo,faces};const box=document.createElement('div');box.innerHTML=shieldScope()+vector.draw({kind:'vehicle'});data=old;return box.querySelector('svg')};
+              const walls=svg=>[...svg.querySelectorAll('.wall')].map(w=>w.style.getPropertyValue('--charge')).join();
+              const bubble=draw([60]),pair=draw([80,30]),quad=draw([100,75,50,0]);
+              data={...demo,faces:[60],shields:60};const words=defence()+mfdShip();data=old;
+              return words.includes('Shields · 360°')&&!words.includes('Bubble')&&walls(bubble)==='0.60'&&bubble.querySelectorAll('.shieldArc.bubble').length===1&&
+                walls(pair)==='0.80,0.30'&&walls(quad)==='1.00,0.75,0.50,0.00'&&quad.querySelectorAll('.wall.spent').length===1&&
+                !pair.querySelector('.bubbleSkin')&&!draw([]).querySelector('.wall');
+            })()
+            ""","shield walls follow the reported layout and each face charge");
         await Assert("config.auto===true && $('auto').getAttribute('aria-pressed')==='true'","automatic HUD enabled by default");
         await Assert("!config.voice&&!config.restoreWindows&&$('flightWarning').hidden","voice and window restore opt-in, demo silent");
         await Assert("""
@@ -563,9 +659,176 @@ class Checks
                 return minor&&major&&badge&&$('flightWarning').hidden;
             })()
             ""","missile severity, voice deduplication, escalation and stale reset");
+        await Assert("""
+            (()=>{
+              const kept=data,paint=n=>{data={...demo,hull:n};const box=document.createElement('div');box.innerHTML=shieldScope(false);data=kept;return box};
+              const mesh=fleet.lookup(demo.ship).faces.filter(f=>f.tone<4).length;
+              const red=box=>[...box.querySelectorAll('polygon')].filter(p=>{const c=(p.getAttribute('fill')||'').match(/\d+/g);return c&&!p.classList.contains('jet')&&+c[0]>+c[2]}).length;
+              return red(paint(100))===0&&red(paint(null))===0&&Math.abs(red(paint(50))/mesh-.5)<.12&&red(paint(80))<red(paint(40))&&
+                !paint(1).querySelector('.wreck')&&paint(0).querySelectorAll('.wreck').length===mesh;
+            })()
+            ""","hull damage share, missing hull stays clean and only zero breaks the drawing");
+        await Assert("""
+            (()=>{
+              const f=flightMonitor(),s={...demo,stance:'Seated',landed:'Off',alerts:[],hull:100,faces:[50,50,50,50],travel:'Idle',radar:300,climb:-10};
+              const quiet=!f.sample(s,100);
+              const steep=f.sample({...s,climb:-90},200)==='terrain';
+              const landed=!f.sample({...s,climb:-90,landed:'On'},300);
+              config.lowAltitude=false;
+              const g=flightMonitor(),muted=!g.sample({...s,climb:-90},100);
+              delete config.lowAltitude;
+              const h=flightMonitor(),unknown=!h.sample({...s,climb:-90,radar:null},100);
+              return quiet&&steep&&landed&&muted&&unknown;
+            })()
+            ""","pull up needs a fast descent near the ground and can be turned off");
+        await Assert("""
+            (()=>{
+              const f=flightMonitor(),s={...demo,stance:'Seated',landed:'Off',alerts:[],hull:100,power:'On',travel:'Idle',faces:[40,0,0,0]};
+              const charging=flightMonitor(),empty={...s,faces:[0,0,0,0]};
+              const start=!charging.sample(empty,100)&&!charging.sample(empty,200);
+              f.sample(s,100);
+              const down=f.sample(empty,200)==='shields',off=flightMonitor();
+              off.sample(s,100);
+              return start&&down&&!off.sample({...empty,shieldGen:'Off'},200);
+            })()
+            ""","shields down only after a powered shield was seen with charge");
+        await Assert("""
+            (()=>{
+              const foot={...demo,stance:'OnFoot',context:'foot',vehicleType:null,ship:null,air:'Unsafe',oxygen:12};
+              const f=flightMonitor(),low=f.sample(foot,100)==='oxygen'&&!f.sample(foot,200);
+              f.draw(250);
+              const shown=!$('flightWarning').hidden&&$('flightWarning').textContent==='Oxygen low'&&!$('alertBanner').hidden;
+              f.draw(1500);
+              const stale=$('flightWarning').hidden&&$('alertBanner').hidden,g=flightMonitor();
+              return low&&shown&&stale&&!g.sample({...foot,air:'Safe'},100)&&!g.sample({...foot,oxygen:null},200);
+            })()
+            ""","low suit oxygen warns on foot only without breathable air, then expires");
+        await Assert("""
+            (()=>{
+              const old=mode;mode='Live';
+              try{
+                const s={...demo,stance:'Seated',alerts:[],travel:'Aligning',distance:1000},f=flightMonitor(),late=flightMonitor(),stopped=flightMonitor();
+                f.sample(s,100);f.sample({...s,travel:'Traveling'},200);f.sample({...s,travel:'Traveling',distance:250},300);
+                const half=f.trip()===75;
+                f.sample({...s,travel:'Traveling',distance:4},400);f.sample({...s,travel:'Cooldown',destination:null},500);
+                const done=f.arrived()==='Hurston'&&f.trip()===null;
+                f.sample({...s,travel:'Idle'},1400);
+                for(let t=2300;t<9000;t+=900)f.sample({...s,travel:'Idle'},t);
+                late.sample({...s,travel:'Traveling'},100);
+                const unknown=late.trip()===null;
+                stopped.sample(s,100);stopped.sample({...s,travel:'Traveling'},200);stopped.sample({...s,travel:'Traveling',distance:600},300);stopped.sample({...s,travel:'Cooldown'},400);
+                return half&&done&&!f.arrived()&&unknown&&!stopped.arrived();
+              }finally{mode=old}
+            })()
+            ""","quantum progress, arrival, unknown start and interrupted travel");
+        await Assert("""
+            (()=>{
+              const s={...demo,destination:'Hurston',mode:'Navigation'},say=change=>{const q=quantumStatus({...s,...change});return q?q.place+'|'+q.words:''};
+              const log=flights=>({travel:'Idle',spool:100,calibration:0,destination:null,journal:{status:'Local log',flights}});
+              const chosen={label:'Route selected',value:'OOC Stanton 2b Daymar'};
+              return say({travel:'Aligning',spool:99.7,calibration:20})==='Hurston|Spooling'&&quantumStatus({...s,travel:'Aligning',spool:99.7}).spool===99&&
+                say({travel:'Aligning',spool:100,calibration:40})==='Hurston|Calibrating'&&say({travel:'Aligning',spool:100,calibration:100})==='Hurston|Ready to jump'&&
+                say({travel:'Aligning',spool:null,calibration:null,destination:null})==='Unnamed target|Aligning'&&say({travel:'Traveling',destination:null})==='Unnamed destination|In quantum'&&
+                say({travel:'Idle',spool:40,calibration:0})==='Hurston|Spooling'&&say({travel:'Idle',spool:100,calibration:30})==='Hurston|Calibrating'&&say({travel:'Idle',spool:100,calibration:0})==='Quantum drive|Ready'&&
+                say({travel:'Idle',spool:40,mode:'Scm'})===''&&say({travel:'Cooldown'})==='Quantum drive|Cooling down'&&say({travel:'Off'})==='Quantum drive|Off'&&say({travel:'Off',mode:'Scm'})===''&&say({travel:null})===''&&
+                say({travel:'Idle',spool:100,calibration:0,modeReady:false})==='Quantum drive|NAV spooling'&&say(log([{label:'Fuel estimate (raw)',value:'1'},chosen]))==='Daymar|Ready'&&
+                say(log([{label:'Quantum arrival',value:'x'},chosen]))==='Quantum drive|Ready'&&say({...log([chosen]),mode:'Scm'})==='';
+            })()
+            ""","quantum status names each reported stage and target");
+        await Assert("""
+            (()=>{
+              const old=data,draw=change=>{data={...demo,...change};const box=document.createElement('div');box.innerHTML=vector.draw({kind:'vehicle'})+shipHud()+route();data=old;return box};
+              const a=draw({travel:'Aligning',spool:100,calibration:40,destination:'<i>x</i>'}),t=draw({travel:'Traveling',eta:48}),n=draw({travel:'Idle',mode:'Scm',destination:null});
+              return a.querySelectorAll('.driveLevels').length===3&&a.querySelectorAll('.aligning circle').length===8&&!a.querySelector('.vRoute .tripBar,.routeLine .tripBar')&&a.querySelector('.vRoute strong').textContent==='Calibrating'&&!a.querySelector('.vRoute i i')&&
+                [...a.querySelector('.driveLevels').querySelectorAll('b')].map(b=>b.textContent).join()==='100%,40%'&&!a.querySelector('.vRoute').textContent.includes('km')&&
+                t.querySelector('.vRoute').textContent.includes('km')&&!t.querySelector('.driveLevels')&&!n.querySelector('.vRoute,.routeLine');
+            })()
+            ""","quantum panels show spool and calibration, then distance, and hide when idle");
+        await Assert("""
+            (()=>{
+              const old=data,s={...demo,travel:'Traveling',alerts:[1,1,5,1,1,1,1,1,1,1],health:100,oxygen:100,food:100,water:100,hull:100,shields:100,hydrogen:100,quantum:100,radiation:0};
+              const words=c=>systemState({...s,...c})[0];
+              data=s;const held=warnings();data={...s,travel:'Cooldown'};const after=warnings();data=old;
+              return words({})==='No faults reported'&&words({travel:'Cooldown'})==='Warning · Thrusters'&&words({alerts:[1,1,3,1,1,5,1,1,1,1]})==='Warning · Quantum'&&
+                held.includes('Off in quantum')&&!held.includes('danger')&&after.includes('danger');
+            })()
+            ""","thruster lamp is expected during a jump and a fault again afterwards");
+        await Assert("""
+            (()=>{
+              const old=mode;mode='Live';
+              try{
+                const s={...demo,stance:'Seated',alerts:[],air:'Safe',mode:'Navigation',travel:'Idle',distance:null,climb:0,faces:[90,90,90,90],hull:100};
+                const run=(end,log)=>{
+                  const f=flightMonitor(),j=flights=>log?{journal:{status:'Local log',flights}}:{},before=[{time:'10:00:00',label:'Jump cut short',value:'Cancelled'}];
+                  f.sample({...s,...j(before)},0);f.sample({...s,...j(before),travel:'Traveling',distance:1000},100);f.sample({...s,...j(before),travel:'Traveling',distance:780},200);
+                  const first=f.sample({...s,...j(before),...end},300);
+                  const after=log&&log!=='silent'?[{time:'10:05:00',label:'Jump cut short',value:log},...before]:before;
+                  const second=f.sample({...s,...j(after),...end},1100),third=f.sample({...s,...j(after),...end},2000);
+                  return {f,cues:[first,second,third].map(c=>c||'').join()};
+                };
+                const plain=run({travel:'Cooldown'}),forced=run({travel:'Cooldown',mode:'Scm',destination:null}),jam=run({travel:'Idle'},'Possible interdiction'),stop=run({travel:'Idle'},'Cancelled'),silent=run({travel:'Idle'},'silent');
+                const lost=run({travel:null});
+                const ok=plain.cues==='jump,,'&&plain.f.cut().done===22&&forced.cues==='jump,,'&&forced.f.cut().to==='Hurston'&&jam.cues===',jump,'&&jam.f.cut().why==='Possible interdiction'&&
+                  stop.cues===',,'&&stop.f.cut().why==='Cancelled'&&silent.cues===',,jump'&&silent.f.cut().why===''&&lost.cues===',,'&&!lost.f.cut();
+                for(let t=2900;t<13000;t+=900)plain.f.sample({...s,travel:'Idle'},t);
+                const f=flightMonitor();f.sample(s,0);f.sample({...s,travel:'Traveling',distance:1000},100);f.sample({...s,travel:'Traveling',distance:5},200);f.sample({...s,travel:'Cooldown'},300);
+                return ok&&!plain.f.cut()&&!f.cut()&&f.arrived()==='Hurston';
+              }finally{mode=old}
+            })()
+            ""","a jump stopped early warns, a cancelled or finished one does not");
+        await Assert("""
+            (()=>{
+              const s={...demo,stance:'Seated',travel:'Traveling',alerts:[]},f=flightMonitor(),at=(t,distance,more)=>{f.sample({...s,distance,...more},t);return f.speed()};
+              const first=at(0,10000),soon=at(100,9980),repeat=at(200,9980),steady=at(500,9900),later=at(1000,9800);
+              const mode=at(1100,9780,{mode:'Scm'});
+              let slow;for(let t=1200;t<=4000;t+=100)slow=at(t,9780-(t-1100)/10);
+              const held=at(4900,9490),stale=[5800,6700].map(t=>at(t,9490)).pop();
+              const farther=at(6800,20000);
+              const step=flightMonitor();let last;for(let t=0;t<=4000;t+=200){step.sample({...s,distance:9000-300*Math.floor(t/1000)},t);last=step.speed()}
+              f.sample({...s,travel:'Cooldown'},6900);
+              return first===null&&soon===null&&repeat===null&&Math.round(steady)===200&&Math.round(later)===200&&Math.round(mode)===200&&
+                Math.round(slow)===100&&held!==null&&stale===null&&farther===null&&Math.round(last)===300&&f.speed()===null;
+            })()
+            ""","jump speed comes from distance, survives repeats and clears when stale");
+        await Assert("""
+            (()=>{
+              const old=data,oldPage=page,s={...demo,travel:'Traveling',stance:'Seated',speed:328,alerts:[],destination:'Speed test'},now=performance.now();
+              const strip=()=>{page={...oldPage,id:'mfd'};flightStrip();page=oldPage;return $('mfdStrip').innerHTML};
+              const show=()=>[content({kind:'drive'}),content({kind:'speed'}),vector.draw({kind:'drive'}),strip(),route()];
+              try{
+                flightHud.reset();data={...s,distance:50000};flightHud.sample(data,now);const waiting=show();
+                data={...s,distance:47660};flightHud.sample(data,now+500);const moving=show();
+                data={...s,travel:'Idle'};const normal=show().slice(0,4);
+                return waiting.every(h=>!h.includes('328')&&h.includes('—'))&&moving.every(h=>h.includes('4,680')&&h.includes('km/s'))&&
+                  normal.every(h=>h.includes('328')&&!h.includes('km/s'));
+              }finally{data=old;page=oldPage;flightStrip();flightHud.reset()}
+            })()
+            ""","every speed readout switches to km/s in a jump and back");
         await Js("data={...demo,travel:'Traveling',stance:'Seated',alerts:[]};flightHud.sample(data,performance.now());render()");
+        await Assert("""
+            (()=>{
+              const old=data,s={...demo,destination:'Ring test',travel:'Traveling',stance:'Seated',alerts:[]},now=performance.now();
+              flightHud.sample({...s,distance:1000},now);flightHud.sample({...s,distance:250},now+1);
+              data={...s,distance:250};const flying=shieldScope();data={...s,travel:'Idle'};const idle=shieldScope();
+              data=old;flightHud.sample(data,performance.now());
+              return flying.includes('class="jumpRing"')&&flying.includes('stroke-dasharray="75.0 100"')&&!flying.includes('aligning')&&!idle.includes('jumpRing');
+            })()
+            ""","jump progress fills a ring around the ship");
         await Assert("document.querySelectorAll('.quantumLines path').length===36&&getComputedStyle(document.querySelector('.quantumLines')).display!=='none'","quantum travel trails");
         await Assert("getComputedStyle(document.querySelector('.quantumLines path')).animationName===(matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'transit')","quantum follows motion preference");
+        await Assert("getComputedStyle(document.querySelector('.quantumField')).display===(matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'block')","wide quantum streaks follow motion preference");
+        await Assert("""
+            ['.quantumField path','.quantumLines path'].every(selector=>{
+              const path=document.querySelector(selector),animation=path.getAnimations()[0];
+              if(matchMedia('(prefers-reduced-motion: reduce)').matches)return !animation;
+              if(!animation)return false;
+              const offsets=[0,40,80,120].map(ms=>{
+                animation.currentTime=ms;
+                return getComputedStyle(path).strokeDashoffset;
+              });
+              return new Set(offsets).size===4;
+            })
+            ""","both quantum layers move between frames");
         await Js("""
             data={...demo,stance:'Seated',travel:'Idle',alerts:[],power:'On'};
             flightHud.sample(data,performance.now());
@@ -573,6 +836,8 @@ class Checks
             flightHud.sample(data,performance.now());render();
             """);
         await Assert("document.body.dataset.missile==='danger'&&document.querySelector('.shieldArc.lossFlash[data-face=left]')&&document.querySelector('footer').scrollWidth<=innerWidth","missile overlay fits Vector and preserves port loss");
+        await Assert("document.querySelectorAll('.shieldArc.lossFlash .shieldWave').length===1 && getComputedStyle(document.body,'::after').pointerEvents==='none'","one shield ripple and a touch-transparent missile warning");
+        await Assert("getComputedStyle(document.querySelector('.lossFlash .shieldWave')).animationName===(matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'shieldWave')&&!document.querySelector('.quantumField')","shield ripple respects reduced motion after leaving quantum");
         await Task.Delay(100);
         using(var sample=File.Create(Path.Combine(AppContext.BaseDirectory,"warning.png")))
             await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,sample);
@@ -601,17 +866,124 @@ class Checks
         using(var file=File.Create(Path.Combine(AppContext.BaseDirectory,"preview.png")))
             await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
         await Assert("[...document.querySelectorAll('article')].every(a=>a.scrollHeight<=a.clientHeight+1)","panel heights");
-        await Tap("#browse");
+        await Assert("$('tabs').querySelectorAll('[aria-haspopup]').length===1&&!$('browse')","screen name replaces the Screens button");
+        await Tap("#tabs .active");
         await Assert("$('choices').children.length===16","touch screen picker");
+        await Js("$('chooser').close();$('tabs').children[3].click()");
+        await Assert("page.id==='mfd'&&!$('chooser').open&&$('tabs').querySelector('.active').textContent==='MFD'","another tab still switches directly");
+        const string inView="(()=>{const s=$('tabs').getBoundingClientRect(),a=$('tabs').querySelector('.active').getBoundingClientRect();return Math.abs(s.left-a.left)<2&&Math.abs(s.right-a.right)<2})()";
+        await Js("selectPage(config.pages[14]);$('tabs').style.flexBasis='18rem'");
+        await Task.Delay(200);
+        await Assert(inView,"a wider strip keeps the open screen's name");
+        await Js("$('tabs').style.flexBasis='8rem'");
+        await Task.Delay(200);
+        await Assert(inView,"a narrower strip keeps the open screen's name");
+        await Js("$('tabs').style.flexBasis='';selectPage(config.pages.find(p=>p.id==='mfd'))");
+        await Tap("#tabs .active");
         await Tap("#choices button:nth-child(2)");
         await Assert("page.id==='foot' && document.querySelectorAll('article').length===14 && !!document.querySelector('.personal svg')","expanded personal HUD");
         await Assert("document.querySelector('.suitBody.beating .suitArt') && document.querySelectorAll('[data-suit]:enabled').length===3","suit and quick controls");
+        await Assert("""
+            (()=>{
+              const kept=data,log={status:'Local log',flights:[],equipment:[{time:'10:00:00',label:'Rack 1',value:'test rifle'},{time:'10:00:01',label:'Right hand',value:'<b>tool'}],
+                injuries:[{time:'10:12:00',label:'Left Arm',value:'Tier 2'},{time:'10:11:00',label:'Left Arm',value:'Tier 3'},{time:'10:10:00',label:'Head',value:'Tier 1'}]};
+              data={...demo,stance:'OnFoot',journal:log};refresh(true);
+              const q=s=>document.querySelector('.personal '+s),n=()=>document.querySelectorAll('.personal .wound').length;
+              const shown=n()===2&&q('.wound.tier2 text').textContent==='2'&&q('.carried path')&&q('.suitHand').textContent.includes('<b>tool')&&!q('.suitHand b');
+              const fits=[...document.querySelectorAll('article')].every(c=>c.scrollHeight<=c.clientHeight+1);
+              q('[data-dismiss]').click();
+              const cleared=n()===0&&q('.suitLog').hidden;
+              data={...data,journal:{...log,injuries:[{time:'10:15:00',label:'Right Leg',value:'Tier 1'},...log.injuries]}};refresh(true);
+              const next=n()===1;
+              data={...data,pulse:0,health:0};refresh(true);
+              const flat=!!q('.suitBody.flatline')&&q('.pulseBlock b').textContent==='0';
+              data={...data,health:80};refresh(true);
+              const missing=!q('.suitBody.flatline')&&q('.pulseBlock b').textContent==='—';
+              data={...kept,journal:undefined};refresh(true);
+              const off=n()===0&&q('.suitHand').hidden;
+              data=kept;suitHud.reset();refresh(true);
+              return shown&&fits&&cleared&&next&&flat&&missing&&off;
+            })()
+            ""","logged injuries and gear on the suit, clear, new injury, flatline and missing pulse");
         await Tap("[data-suit=emotes]");
-        await Assert("$('gestures').open && document.querySelectorAll('[data-emote]').length===8","touch emote wheel");
-        await Tap("#nextEmotes");
-        await Assert("$('wheelPage').textContent==='2 / 2' && document.querySelectorAll('[data-emote]').length===2","emote paging");
+        await Assert("$('gestures').open && document.querySelectorAll('.dial [data-group]').length===5&&document.querySelectorAll('[data-emote]').length===6","touch emote wheel opens on Greet");
+        await Assert("""
+            (()=>{
+              const names=suitHud.emotes(),listed=new Set(emoteGroups.flatMap(g=>g[2].map(n=>'emote_'+n)));
+              return names.length===34&&names.every(n=>listed.has(n))&&listed.size===34;
+            })()
+            ""","every public emote has one group");
+        await Tap("[data-group=cheer]");
+        await Assert("document.querySelector('[data-emote=emote_dance]')&&!document.querySelector('[data-emote=emote_bow]')&&document.querySelector('[data-group=cheer]').getAttribute('aria-pressed')==='true'&&!$('toast').textContent.includes('Simulated')","choosing an emote group sends nothing");
+        await Js("actions=[...actions,'emote_future'];emoteWheel.update()");
+        await Assert("document.querySelectorAll('.dial [data-group]').length===6&&document.querySelector('[data-group=other0]')","an unknown new emote stays reachable");
+        await Js("actions=[...demoCommands];emoteWheel.update()");
+        await Tap("[data-group=greet]");
         await Tap("[data-emote=emote_bow]");
         await Assert("!$('gestures').open && $('toast').textContent.includes('Simulated')","emote demo only");
+        await Js("$('toast').textContent='';selectPage(config.pages[0])");
+        await Tap(".vScope .shipTap");
+        await Assert("$('shipWheel').open&&document.querySelectorAll('#shipWheel [data-group]').length===9&&document.querySelectorAll('#shipWheel [data-wheel]').length===7","ship wheel opens on Flight");
+        await Assert("""
+            (()=>{
+              const saved=actions,all=[];
+              for(const g of [...document.querySelectorAll('#shipWheel [data-group]')])all.push(g.getBoundingClientRect());
+              const frame=document.querySelector('#shipWheel .wheelFrame').getBoundingClientRect();
+              const inside=[...document.querySelectorAll('#shipWheel [data-wheel]')].every(e=>{const r=e.getBoundingClientRect();return r.left>=frame.left-1&&r.right<=frame.right+1&&r.top>=frame.top-1&&r.bottom<=frame.bottom+1&&r.height>=44});
+              actions=['v_lights'];shipWheel.update();
+              const only=document.querySelectorAll('#shipWheel [data-group]').length===1&&document.querySelector('#shipWheel [data-wheel]').dataset.wheel==='lights';
+              actions=saved;shipWheel.update();
+              return inside&&only&&all.every(r=>r.width>=44&&r.height>=44);
+            })()
+            ""","wheel wedges are touch sized, stay inside and follow the game's action list");
+        await Tap("#shipWheel [data-group=power]");
+        await Assert("data.engines==='On'&&document.querySelector('[data-wheel=engines] .state').textContent==='On'","power group shows reported state");
+        await Tap("[data-wheel=engines]");
+        await Assert("data.engines==='Off'&&$('shipWheel').open&&document.querySelector('[data-wheel=engines] .state').textContent==='Off'&&$('shipWheel').textContent.includes('Simulated')","one wheel tap toggles once and the wheel stays open");
+        await Tap("[data-wheel=engines]");
+        await Js("$('toast').textContent=''");
+        await Tap("#shipWheel [data-group=emergency]");
+        await Tap("[data-wheel=v_eject]");
+        await Assert("$('confirmAction').open&&$('question').textContent.includes('eject')&&!$('toast').textContent","eject asks first");
+        await Tap("#confirmAction [data-close]");
+        await Assert("!$('confirmAction').open&&$('shipWheel').open&&!$('toast').textContent","cancelled eject sends nothing");
+        await Js("data={...data,landed:'On',gear:'Deployed'};shipWheel.update()");
+        await Tap("#shipWheel [data-group=landing]");
+        await Assert("document.querySelector('[data-wheel=gear]').getAttribute('aria-disabled')==='true'&&document.querySelector('[data-wheel=gear] .state').textContent==='Landed'","gear cannot retract from the wheel while landed");
+        await Js("data={...demo,context:'foot'};wheels.update()");
+        await Assert("!$('shipWheel').open&&!shipWheel.seated()","leaving the seat closes the ship wheel");
+        await Js("data=demo;$('toast').textContent='';render()");
+        await Assert("""
+            (()=>{
+              const key='edge-systems.wheelUse.v1',before=localStorage.getItem(key),used=()=>document.querySelector('#shipWheel [data-group=used]');
+              const reopen=o=>{localStorage.setItem(key,JSON.stringify({shipWheel:o}));shipWheel.close();shipWheel.open()};
+              reopen({lights:5,gear:2});const few=!used();
+              reopen({lights:5,gear:2,ping:9,v_eject:50});const three=!!used()&&document.querySelectorAll('#shipWheel [data-group]').length===10;
+              const icons=[...document.querySelectorAll('#shipWheel [data-pick]')].every(e=>e.querySelector('.mark path')?.getAttribute('d')?.startsWith('M'));
+              localStorage.setItem(key,'broken');shipWheel.close();shipWheel.open();const bad=!used();
+              const every=shipGroups.flatMap(g=>g[3]).map(e=>typeof e==='string'?e:e[0]).every(k=>!actionMark(k).includes('undefined'));
+              const emotes=suitHud.emotes().every(n=>emoteMarks[n.slice(6)]);
+              reopen({lights:5,gear:2,ping:9,v_eject:50});
+              window.useBefore=before;
+              return few&&three&&icons&&bad&&every&&emotes;
+            })()
+            ""","Most used needs three safe actions and every action has an icon");
+        await Tap("#shipWheel [data-group=used]");
+        await Assert("[...document.querySelectorAll('#shipWheel [data-wheel]')].map(e=>e.dataset.wheel).join()==='ping,lights,gear'","Most used is ranked and leaves out Emergency");
+        await Tap("[data-wheel=lights]");
+        await Assert("JSON.parse(localStorage.getItem('edge-systems.wheelUse.v1')).shipWheel.lights===6&&[...document.querySelectorAll('#shipWheel [data-wheel]')].map(e=>e.dataset.wheel).join()==='ping,lights,gear'","a tap is counted without moving the open wheel");
+        await Js("shipWheel.close();useBefore===null?localStorage.removeItem('edge-systems.wheelUse.v1'):localStorage.setItem('edge-systems.wheelUse.v1',useBefore);data=demo;$('toast').textContent='';render()");
+        await Assert("""
+            (()=>{
+              const say=o=>systemState({...demo,...o}).join('|'),ok=Array(10).fill(1);
+              return say({alerts:ok})==='No faults reported|'&&say({alerts:[1,3,1,3,1,1,1,1,1,1],armament:[{ready:true,powered:true}]})==='Caution · Weapons (all guns ready), Shields|levelLow'&&
+                say({alerts:[1,3,1,1,1,1,1,1,1,1],armament:[{powered:true},{},{ready:true}]})==='Caution · Weapons (1 off, 1 blocked)|levelLow'&&say({alerts:[1,5,1,1,1,1,1,1,1,1],armament:null})==='Warning · Weapons (no cause given)|levelCritical'&&say({alerts:ok,hull:45})==='Caution · Hull|levelLow'&&
+                say({alerts:[1,1,1,5,1,1,1,1,3,1]})==='Warning · Shields|levelCritical'&&
+                say({alerts:ok,hull:10,oxygen:10,food:10})==='Warning · Hull, Oxygen +1|levelCritical'&&
+                systemState({}).join()===','&&$('systemState').textContent==='Caution · Hit'&&
+                getComputedStyle(document.querySelector('#annunciators .ok')).color==='rgb(79, 220, 174)';
+            })()
+            ""","footer summary matches reported lamps and levels and good readings are green");
         await Js("$('toast').textContent=''");
         foreach(var id in new[]{"foot","ground","mfd","systems","weapons","nav","contracts","alerts","mining","blueprints","keybinds","social","org","performance","controls"}){
             await Js($"selectPage(config.pages.find(t=>t.id==='{id}'))");
@@ -632,6 +1004,9 @@ class Checks
         await Js("selectPage(config.pages.find(p=>p.id==='mfd'))");
         await Assert("document.querySelector('.mfd .scope')?.dataset.hull==='Spirit' && document.querySelectorAll('.mfd .scope polygon').length>100","MFD uses matched hull");
         await Assert("document.querySelector('.statusScope .airframe polygon') && mfdPages.length===19&&mfdPages.includes('service')&&mfdPages.includes('landing')","MFD follows model and includes service and landing displays");
+        await Tap(".mfd .shipTap");
+        await Assert("$('shipWheel').open","MFD ship opens the wheel");
+        await Tap("#shipWheel [data-close]");
         await Tap(".mfd .shipView");
         await Assert("!followShip","MFD view switch receives touch");
         await Assert("!followShip&&!document.querySelector('.statusScope .airframe')&&document.querySelector('.statusScope polygon')","MFD fixed top view");
@@ -697,6 +1072,65 @@ class Checks
         }
         await demoPower.ExecuteScriptAsync("send('close')");
         await Task.Delay(200);
+        await Js("chooseInstrument(page.items[0]);$('groupDisplays').click()");
+        await Assert("$('groupPicker').open&&!$('instrument').open&&$('groupOpen').disabled","group picker needs at least two displays");
+        foreach(var n in new[]{1,19,6})await Tap($"#groupOptions button:nth-child({n})");
+        await Assert("[...$('groupOptions').children].filter(b=>b.ariaPressed==='true').map(b=>b.lastElementChild.textContent).sort().join()==='1,2,3'","displays keep their tapped order");
+        await Tap("#groupOptions button:nth-child(19)");
+        await Tap("#groupOptions button:nth-child(17)");
+        await Tap("#groupOptions button:nth-child(18)");
+        await Assert("$('groupOptions').querySelectorAll('button:disabled').length===15","a group holds four displays");
+        await Tap("#groupOpen");
+        var demoGroup=await Panel("Group 1","pinned==='group:1'&&mode==='Demo'&&page.items.map(p=>p.display).join()==='systems,defence,comms,service'&&document.querySelectorAll('.mfd').length===4");
+        await Assert("!$('groupPicker').open&&page.items[0].display==='gunnery'&&!localStorage.getItem(key)?.includes('group:')","grouping leaves the main MFD and saved layout unchanged");
+        var grouped=app.Windows.OfType<Cockpit>().Single(w=>w!=cockpit);
+        foreach(var size in new[]{(1200,520),(700,700),(480,1000)}){
+            grouped.Width=size.Item1;grouped.Height=size.Item2;
+            await Task.Delay(250);
+            if(await demoGroup.ExecuteScriptAsync("$('grid').scrollHeight<=$('grid').clientHeight+1&&document.querySelector('header').scrollWidth<=innerWidth&&[...document.querySelectorAll('article')].every(a=>a.clientWidth>150&&a.clientHeight>100&&a.scrollWidth<=a.clientWidth+1)")!="true")
+                throw new Exception("Group layout "+size);
+            Console.WriteLine("PASS grouped displays fit "+size);
+        }
+        await demoGroup.ExecuteScriptAsync("document.querySelector('.mfdNext').click()");
+        await Assert("displayGroups.read()[0].displays[0]==='flight'&&page.items[0].display==='gunnery'","a group saves its own display changes");
+        await Js("localStorage.setItem(displayGroups.key,JSON.stringify([{id:'group:9',displays:['systems']},{id:'group:2',displays:['nope']},null,...displayGroups.read()]))");
+        await Assert("displayGroups.read().length===1","invalid saved groups are ignored");
+        await Js("chooseInstrument(page.items[0]);$('groupDisplays').click()");
+        await Tap("#savedGroups .row button:last-child");
+        await Assert("!displayGroups.read().length&&$('savedTitle').hidden","remove a saved group");
+        for(int i=0;i<40&&app.Windows.Count>1;i++)await Task.Delay(100);
+        if(app.Windows.Count!=1)throw new Exception("Removed group stayed open");
+        Console.WriteLine("PASS removing a group closes its window");
+        await Tap("#groupPicker [data-close]");
+        await Js("selectPage(config.pages[0]);$('commands').click()");
+        await Tap("#flightKeys");
+        await Assert("$('keyPicker').open&&!$('palette').open&&$('keyOptions').querySelectorAll('[aria-pressed=true]').length===7&&$('keyOptions').querySelectorAll('button:enabled').length===7","seven stock Flight controls selected");
+        await Tap("#keyOptions button:nth-child(1)");
+        await Tap("#keyOptions button:nth-child(23)");
+        await Tap("#keySave");
+        await Assert("JSON.parse(localStorage.getItem(key)).flightKeys.join()==='vtol,lights,coupled,limiter,cruise,esp,ping'&&document.querySelector('.flight .vKeys [data-control=ping]')&&!document.querySelector('.flight .vKeys [data-control=gear]')","chosen controls replace Gear and save in order");
+        await Js("config.flightKeys=['nope','esp','esp',null];render()");
+        await Assert("document.querySelectorAll('.flight .vKeys .lever').length===1","unknown and duplicate saved controls are ignored");
+        await Js("$('commands').click();$('flightKeys').click();$('keyReset').click();$('keySave').click()");
+        await Assert("document.querySelectorAll('.flight .vKeys .lever').length===7&&document.querySelector('.flight .vKeys .lever').dataset.control==='gear'","restore the stock Flight controls");
+        var plain=await Js("parseFloat(getComputedStyle(document.querySelector('.vKeys .lever')).fontSize)");
+        await Js("window.plainText="+plain+";window.plainSpeed=parseFloat(getComputedStyle(document.querySelector('.drive>b')).fontSize);$('style').click();$('textSize').value='130';$('saveStyle').click()");
+        await Assert("parseFloat(getComputedStyle(document.querySelector('.vKeys .lever')).fontSize)>plainText*1.2&&parseFloat(getComputedStyle(document.querySelector('.drive>b')).fontSize)<=plainSpeed+1&&readLayout().textSize===130","larger labels keep the speed reading in place");
+        await Assert("[...document.querySelectorAll('.vectorFlight button')].every(b=>b.scrollWidth<=b.clientWidth+2&&b.scrollHeight<=b.clientHeight+2)&&document.querySelector('header').scrollWidth<=document.querySelector('header').clientWidth+1","130% text fits the Flight controls and header");
+        await Assert("""
+            (()=>{
+              const old=config.clock,read=style=>{config.clock=style;return ['00:05:09','12:00:00','23:59:58','07:30','',null,'48 s'].map(t=>clockText(t)).join('|')};
+              const half=read('12'),full=read('24'),unset=read(undefined);config.clock='12';const short=clockText('14:02:32',false);config.clock=old;
+              return half==='12:05:09 AM|12:00:00 PM|11:59:58 PM|7:30 AM|||48 s'&&full==='00:05:09|12:00:00|23:59:58|07:30|||48 s'&&unset===full&&short==='2:02 PM';
+            })()
+            ""","12 and 24-hour times convert, 24-hour by default");
+        await Js("$('style').click();$('clockStyle').value='12';$('saveStyle').click()");
+        await Assert("config.clock==='12'&&/^\\d{1,2}:\\d\\d:\\d\\d [AP]M$/.test(document.querySelector('time').textContent)","12-hour clock applies at once");
+        await Js("$('style').click();$('clockStyle').value='24';$('saveStyle').click()");
+        await Assert("/^\\d\\d:\\d\\d:\\d\\d$/.test(document.querySelector('time').textContent)","24-hour clock returns");
+        await Js("config.textSize=900;render()");
+        await Assert("document.documentElement.style.getPropertyValue('--text')==='1'","an invalid text size falls back to 100%");
+        await Js("$('style').click();$('textSize').value='100';$('saveStyle').click();selectPage(config.pages.find(p=>p.id==='mfd'))");
         await Assert("signatures(6340).some(s=>s.includes('Quantanium')) && breakEstimate(5000,50,4000).percent===50 && !breakEstimate(1,100,1)","RS multiples and fracture thresholds");
         await Assert("""
             (()=>{
@@ -1078,10 +1512,25 @@ class Checks
         await serviceWindow.ExecuteScriptAsync("send('close')");
         await Task.Delay(200);
         Game.Serviced=false;
-        await Js("window.restShape=document.querySelector('.airframe').innerHTML");
+        await Assert("Math.round(data.hull)===80","unserviced hull reading returns before the reference shape");
+        await Task.Delay(150);
+        await Js(hullProbe+"window.restShape=document.querySelector('.airframe').innerHTML");
+        Game.Maneuver=7;
+        await Task.Delay(900);
+        await Assert("data.altitude===null&&data.heading===null&&motion.turn===0&&vector.draw({kind:'heading'}).includes('—')&&!/NaN|null/.test(content({kind:'heading'}))","heading hides where the game reports no altitude");
         Game.Maneuver=1;
         await Assert("data.speed===0&&data.landed==='Off'&&motion.bank>.05&&document.querySelector('.airframe').innerHTML!==restShape&&!$('serviceButton').classList.contains('due')","hover turn moves actual SVG and clears landing reminder");
         await Assert("data.radar===null&&document.querySelector('.vAux span b').textContent==='—'&&document.querySelector('.vAux').scrollWidth<=document.querySelector('.vAux').clientWidth+1","out-of-range float radar reading leaves room for density and door controls");
+        await Assert("""
+            (()=>{
+              const saved={...motion},v={ship:'Example',seat:'x',vehicleType:'Spaceship',speed:200,climb:-160,heading:90,gear:'Retracted'};
+              const angle=o=>{sampleMotion({...v,...o},9000);return motion.climb};
+              const dive=angle({}),held=(sampleMotion(v,9100),sampleMotion(v,9900),motion.climb);
+              const lift=angle({speed:20,climb:-20}),gear=angle({gear:'Deployed'}),missing=angle({climb:null}),still=angle({speed:0,climb:0});
+              Object.assign(motion,saved);
+              return Math.abs(dive+Math.asin(.8))<.001&&held===dive&&Math.abs(lift+.35)<.001&&Math.abs(gear+.35)<.001&&missing===0&&still===0;
+            })()
+            ""","steady dive holds its flight path angle, vertical landings stay near level");
         Game.Maneuver=2;
         await Assert("data.thrust===.75&&motion.pitch>.1&&document.querySelector('.speedLines').style.display==='inline'&&document.querySelector('.airframe polygon')","climbing turn responds to streamed thrust and speed");
         await Js("selectPage(config.pages.find(p=>p.id==='mfd'));chooseInstrument(page.items[0]);$('instruments').children[mfdPages.indexOf('defence')].click()");
@@ -1089,6 +1538,15 @@ class Checks
         await Js("chooseInstrument(page.items[0]);$('instruments').children[mfdPages.indexOf('gunnery')].click();selectPage(config.pages.find(p=>p.id==='flight'))");
         Game.Maneuver=0;
         await Assert("data.radar===0&&document.querySelector('.vAux span b').textContent.includes('0')&&motion.bank===0&&motion.pitch===0&&document.querySelector('.airframe').innerHTML===restShape","landing levels the same hull and retains zero radar altitude");
+        Game.Maneuver=4;
+        await Assert("data.speed===20&&motion.bank===0&&motion.pitch===0&&hullPoints().length>0","straight level flight");
+        await Js("window.coastShape=hullPoints()");
+        Game.Maneuver=5;
+        await Assert("data.speed===160&&motion.pitch>.05&&motion.bank===0&&hullPoints()!==coastShape","accelerating straight moves hull with no boost or climb");
+        Game.Maneuver=6;
+        await Assert("data.speed===20&&motion.pitch<-.05&&motion.bank===0&&hullPoints()!==coastShape","braking moves hull in opposite direction");
+        Game.Maneuver=0;
+        await Assert("data.landed==='On'&&motion.pitch===0&&document.querySelector('.airframe').innerHTML===restShape","landing clears speed response");
         if(Game.Taps!=1)throw new Exception("Service and flight motion sent a game command");
         await Assert("document.querySelector('.vScope .scope').dataset.hull==='Spirit' && motion.stamp.startsWith('Spirit/')","C1 Spirit selected from live ship name");
         Game.ShipName="Drake Cutlass Black";
@@ -1184,7 +1642,7 @@ class Checks
         foreach(var type in new[]{"mousePressed","mouseReleased"})
             await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new {
                 type,button="right",clickCount=1,x=pos.RootElement.GetProperty("x").GetDouble(),y=pos.RootElement.GetProperty("y").GetDouble()}));
-        await Js("$('browse').click();$('separate').checked=true;$('choices').children[12].click()");
+        await Js("$('tabs').querySelector('.active').click();$('separate').checked=true;$('choices').children[12].click()");
         async Task<CoreWebView2> Panel(string title,string condition){
             for(int i=0;i<70;i++){
                 var window=app.Windows.OfType<Cockpit>().SingleOrDefault(w=>w.Title.EndsWith("   /   "+title));
@@ -1279,6 +1737,22 @@ class Checks
         await Toggle(".flight [data-control=atc]","v_atc_request");
         await Tap("#layout");
         await Assert("document.querySelector('.flight button[data-control=atc]')?.textContent==='Call ATC' && document.querySelector('.flight [data-control=ready]')","Grid shows Call ATC alongside Flight Ready");
+        int beforeWheel=Game.Taps;
+        await Tap(".vehicle .shipTap");
+        await Tap("#shipWheel [data-group=landing]");
+        await Assert("$('shipWheel').open&&document.querySelector('#shipWheel [data-group=landing]').getAttribute('aria-pressed')==='true'&&!document.querySelector('#shipWheel [data-group=emergency]')&&!document.querySelector('[data-wheel=v_toggle_docking_request]')","connected ship wheel shows only listed actions");
+        if(Game.Taps!=beforeWheel)throw new Exception("Opening the wheel or a group sent an action");
+        await Toggle("[data-wheel=lights]","v_lights");
+        await Toggle("[data-wheel=atc]","v_atc_request");
+        await Tap("#shipWheel [data-close]");
+        await Assert("!$('shipWheel').open&&!$('wheelButton')","ship wheel closes and needs no header button");
+        await Js("window.keptActions=actions;actions=[];refresh(true)");
+        await Tap(".vehicle .shipTap");
+        await Assert("!$('shipWheel').open&&$('toast').textContent.includes('Game buttons are off')","tapping the ship explains read-only mode");
+        await Js("actions=keptActions;refresh(true)");
+        await Js("editing=true;render()");
+        await Assert("!document.querySelector('.shipTap')","no ship wheel while editing");
+        await Js("editing=false;selectPage(config.pages.find(p=>p.id==='flight'))");
         await Toggle(".flight [data-control=atc]","v_atc_request");
         await Tap("#layout");
         await Js("selectPage(config.pages.find(p=>p.id==='mfd'));chooseInstrument(page.items[0]);$('instruments').children[mfdPages.indexOf('landing')].click()");
@@ -1384,6 +1858,14 @@ class Checks
         await Js("$('controlProfile').click();$('deckSwitch').click()");
         await Assert("decks.items()===page.items&&!config.shipControls[0].enabled&&config.shipControls[0].items.at(-1).label==='C1 custom'","switch back without deleting ship profile");
         if(Game.Taps!=beforeLayout)throw new Exception("Layout sent a command");
+        await Js("config.flightKeys=['ping','starmap'];selectPage(config.pages.find(p=>p.id==='flight'))");
+        await Assert("document.querySelector('.flight .vKeys [data-control=ping]')&&!document.querySelector('[data-control=starmap]')","chosen controls still need a game-listed action");
+        Game.PingTap=true;
+        await Tap(".flight .vKeys [data-control=ping]");
+        await Assert("$('toast').textContent.includes('v_invoke_ping • Ok')","radar ping from the Flight deck");
+        if(Game.Taps!=beforeLayout+1||Game.LastAction!="v_invoke_ping")throw new Exception("Flight control command count");
+        Game.PingTap=false;
+        await Js("delete config.flightKeys;save();selectPage(config.pages.find(p=>p.id==='controls'))");
         if(await Js("JSON.stringify(localStorage).includes("+JsonSerializer.Serialize(Game.Pass)+")")!="false")throw new Exception("Storage failure");
         await Js("$('connect').click();$('demo').click()");
         await Assert("mode==='Demo' && document.querySelector('.command-panel:last-child .action').disabled","disconnect disarms controls");

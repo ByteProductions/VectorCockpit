@@ -28,7 +28,7 @@ html=html.replace('<title>Vector Cockpit</title>','<title>Vector Cockpit · Simu
   .replace('<button id="connect">','<button id="connect" disabled title="Simulated readings only">')
   .replace('<script defer src="flight.js">','<script defer src="samples.js"></script>\n<script defer src="flight.js">')
   .replace('</head>',`<style>
-    #auto,#wikiUpdate,label:has(#voice),label:has(#restoreWindows){display:none!important}
+    #auto,#wikiUpdate,#updateBox,label:has(#voice),label:has(#restoreWindows){display:none!important}
     #connect:disabled{opacity:1;color:var(--warn)}
   </style></head>`);
 for(const [,name] of html.matchAll(/(?:src|href)="([\w-]+\.(?:js|css))"/g)){

@@ -1,7 +1,8 @@
 'use strict';
 const frame=document.querySelector('iframe');
 const hints={
-  flight:'Try the gear, lights or VTOL switches. Open Screens to explore all 16 displays.',
+  flight:'Try the gear, lights or VTOL switches. Tap the screen name at the top to explore all 16 displays.',
+  quantum:'Watch the drive trails and the distance to Hurston. Switch between Follow and Top to compare views.',
   alert:'Try launching a decoy to clear the simulated missile alert. Watch the remaining charges.',
   landing:'Tap Gear on the landing display to deploy or retract it. Watch the warning change as you descend.',
   mfd:'Try the + and − buttons under Engines, then reset priority. Tap a display name to swap instruments.',

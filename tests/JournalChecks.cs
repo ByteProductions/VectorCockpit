@@ -35,6 +35,18 @@ internal static class JournalChecks
         log=reader.Read("TestPilot");
         Verify(log.equipment.Length==0 && log.injuries.Single().value=="Tier 3","store and synthetic injury");
         Verify(log.flights.Length==4 && log.flights[0].label=="Quantum arrival" && log.flights[1].value=="6.25","route estimate matched to locally selected ship");
+        const string exit="<QT Replica Abort In Flight> [QuantumDrive][AbortNotice] From state: Flight_In_Progress LastExitReason: ";
+        Append("<QT Abort Reason Engage Toggle> [QuantumDrive][AbortNotice] Engage toggled during QT. Drive: 5550001 Vehicle: 5550002");
+        Append(exit+"End of Journey ArrivalFailureFlags: 0 Drive: 5550001");
+        Append(exit+"End of Journey ArrivalFailureFlags: 0 Drive: 5550001");
+        Append("<QT Abort Reason Spool Changed> [QuantumDrive][AbortNotice] Spool status changed in QT. New: Off");
+        Append(exit+"End of Journey ArrivalFailureFlags: 0 Drive: 5550001");
+        Append("<QT Abort Reason Engage Toggle> [QuantumDrive][AbortNotice] Engage toggled during QT.");
+        Append(exit+"Interdiction Jammer Nearby ArrivalFailureFlags: 0 Drive: 5550001");
+        Append(exit+"Interdiction Jammer Nearby ArrivalFailureFlags: 0 Drive: 5550001");
+        log=reader.Read("TestPilot");
+        Verify(string.Join("|",log.flights.Take(5).Select(f=>f.value))=="Possible interdiction|Cancelled|Drive shut down|Unknown reason|Cancelled"&&
+            log.flights.Take(5).All(f=>f.label=="Jump cut short"),"interrupted jumps keep a plain reason without IDs");
         Append("<CLoginSession> handle[OtherPilot]");
         Verify(reader.Read("TestPilot").flights.Length==0,"account change clears history");
         Append("<AccountLoginCharacterStatus_Character> example - name TestPilot - state STATE_CURRENT");

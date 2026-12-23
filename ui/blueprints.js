@@ -79,7 +79,7 @@ const blueprints=(()=>{
         if(json.length>2500000)throw Error();
         localStorage.setItem(cacheKey,json);
         catalog=next;draw();
-        $('wikiStatus').textContent='Saved on this PC · '+new Date().toLocaleTimeString();
+        $('wikiStatus').textContent='Saved on this PC · '+clockText(new Date().toLocaleTimeString('en-GB'));
       });
     }catch{
       $('wikiStatus').textContent=(item?'Mission lookup':'Update')+' failed · Check connection, patch and storage. Local data unchanged.';

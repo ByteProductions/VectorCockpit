@@ -1,7 +1,7 @@
 <h1 align="center"><img src="docs/vector-cockpit.svg" width="100%" alt="Vector Cockpit — Star Citizen telemetry and touch controls by ByteProductions"></h1>
 
 <p align="center">
-  <strong>New in v1.1.0 — Ground HUD, Ursa seat detection and clearer NAV shield readings.</strong><br>
+  <strong>New in v1.2.0 — Quantum speed and jump status, a ship wheel and clearer warning colors.</strong><br>
   We’re still adding features and refining the dashboard. <a href="https://github.com/ByteProductions/VectorCockpit/issues">Tell us what you’d like to see next.</a>
 </p>
 
@@ -50,7 +50,16 @@ Vector Cockpit uses the official Star Citizen SDK to bring live readings to your
 
 - **In flight** — Watch each shield face around your ship's schematic. Turn on spoken alerts for incoming missiles, low hull and proximity warnings.
 - **On approach** — Call ATC, toggle VTOL and lower the gear when those commands are available. Open **Landing** to see radar height and descent rate together.
+- **Before a jump** — See the target, spool and calibration as the drive aligns. Two rings around the ship fill as it gets ready.
 - **After touchdown** — Tap **Service** to check repair, restock and fuel needs. Confirm ammunition and missile counts in game.
+
+![Flight HUD in a simulated quantum jump at 16,800 km/s with distance and time to Hurston](docs/vector-quantum-jump.png)
+
+During a jump, speed switches to km/s, worked out from the distance left. **Jump cut short** appears if you drop out well before the target. Heading works near planets and moons and shows a dash in open space.
+
+![Ship wheel open on the Flight group with cruise, limiter, G-Safe and ESP around it](docs/vector-ship-wheel.png)
+
+Tap the ship in the center of Flight to open the **ship wheel**. Pick a group, then an action. One tap sends one action, and only actions your current seat offers can be used.
 
 ### Ground
 
@@ -66,18 +75,18 @@ The game can report your seat without sending vehicle readings. A dash means tha
 
 Choose four displays from **19 instruments**. Keep **Power management** open on one monitor and **Flight** on the touchscreen. When you leave the pilot seat, the extra window stays on power while the main dashboard follows you.
 
-- **Mouse** — Right-click a tab or instrument name to give it a separate window.
-- **Touch** — Tap an MFD name, choose **Open in a separate window**, then pick the instrument.
+- **Mouse** — Right-click a screen or instrument name to give it a separate window.
+- **Touch** — Tap the name, choose **Open in a separate window**, then pick the screen or instrument.
 
 The power bars above show Demo values. In a live session you can see which systems are on and request [power priority changes](GUIDE.md#mfd-power-management). Check the in-game MFD for exact allocation.
 
 ### On Foot
 
-![Suit display with pulse, oxygen, temperature, atmosphere and the current contract objective](docs/vector-on-foot.png)
+![Suit display with low oxygen in yellow, an unsafe atmosphere in red and a logged arm injury](docs/vector-on-foot.png)
 
-Leave your seat with **Auto** enabled and the dashboard switches to suit readings. Check oxygen and outside conditions before stepping out, follow your current objective, or tap to switch on your light, wipe your visor or choose an emote.
+Leave your seat with **Auto** enabled and the dashboard switches to suit readings. Check oxygen and outside conditions before stepping out, follow your current objective, or tap to switch on your light, wipe your visor or pick from the emote wheel. Green, yellow and red show what needs attention first.
 
-The optional [local log reader](GUIDE.md#on-foot-and-local-history) adds recent equipment changes, ship events and injury reports when the game records them.
+The optional [local log reader](GUIDE.md#on-foot-and-local-history) adds recent equipment changes, ship events, injury reports and the likely reason a jump stopped when the game records them.
 
 ### Mining and blueprints
 
@@ -91,11 +100,11 @@ In this example, the rock needs **131%** of the Helix I's available power. Addin
 
 ## About Vector Cockpit
 
-[ByteProductions](https://github.com/ByteProductions) builds Vector Cockpit as a free, independent Star Citizen companion. We use OpenAI Codex to help write and test the code.
+[ByteProductions](https://github.com/ByteProductions) builds Vector Cockpit as a free, independent Star Citizen companion. We use OpenAI Codex and Anthropic's Claude to help write and test the code.
 
 Ship diagrams and mining calculations are approximate. Available data and commands vary by ship, seat and game patch. In the Windows app, open **Actions → Inspect game** to see what your session exposes.
 
-**Privacy.** Game data and settings stay on your PC. Vector Cockpit never captures the game screen. Optional blueprint downloads and mission lookups contact Star Citizen Wiki. [See what gets saved](GUIDE.md#privacy-and-support).
+**Privacy.** Game data and settings stay on your PC. Vector Cockpit never captures the game screen. Optional blueprint downloads and mission lookups contact Star Citizen Wiki. A launch check asks GitHub for the latest version, and you can turn it off. [See what gets saved](GUIDE.md#privacy-and-support).
 
 **License.** Original work uses [Zero-Clause BSD](LICENSE). The [CIG SDK terms](sdk/LICENSE) and [notice](sdk/NOTICE) apply separately. Star Citizen integrations must remain free and noncommercial unless RSI gives written permission. Neither RSI nor Cloud Imperium Games endorses or supports Vector Cockpit.
 

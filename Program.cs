@@ -136,7 +136,8 @@ public sealed class Cockpit : Window
         if(testProfile!=null||voiceFailed)return;
         string? text=cue switch {
             "incoming"=>"Incoming missile", "missile"=>"Missile warning", "hull"=>"Hull critical",
-            "hit"=>"Projectile hit", "proximity"=>"Proximity", "stop"=>"", _=>null
+            "hit"=>"Projectile hit", "proximity"=>"Proximity",
+            "terrain"=>"Pull up", "shields"=>"Shields down", "oxygen"=>"Oxygen low", "jump"=>"Quantum jump cut short", "stop"=>"", _=>null
         };
         if(text==null||speaker==null&&text.Length==0)return;
         try {
@@ -179,9 +180,10 @@ public sealed class Cockpit : Window
             return;
         }
         bool instrument=id.StartsWith("instrument:",StringComparison.Ordinal);
+        bool group=id.StartsWith("group:",StringComparison.Ordinal);
         var panel=new Cockpit(port,testProfile,this,id){
             Title="Vector Cockpit   /   "+label,
-            MinWidth=instrument?460:900, MinHeight=instrument?540:350,
+            MinWidth=instrument||group?460:900, MinHeight=instrument?540:350,
             Width=instrument?560:Math.Min(1350,SystemParameters.WorkArea.Width*.8),
             Height=instrument?Math.Min(640,SystemParameters.WorkArea.Height*.9):Math.Min(560,SystemParameters.WorkArea.Height*.72),
             WindowStartupLocation=WindowStartupLocation.Manual,
@@ -290,7 +292,7 @@ public sealed class Cockpit : Window
         using var doc = JsonDocument.Parse(e.WebMessageAsJson);
         var m = doc.RootElement;
         void LinkStatus(string info = "", bool startup = false, bool stored = false) =>
-            view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type="link", saved=saved.Exists, buttons=saved.RememberedButtons, info, startup, stored, options=CounterKeys.Options,
+            view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type="link", version=Updates.Current.ToString(3), saved=saved.Exists, buttons=saved.RememberedButtons, info, startup, stored, options=CounterKeys.Options,
                 hints=startup?KeyHints.Read(testProfile):null }));
         var kind=m.GetProperty("type").GetString();
         var root=main??this;
@@ -310,7 +312,7 @@ public sealed class Cockpit : Window
             case "popout": PopOut(m.GetProperty("id").GetString()??"",m.GetProperty("label").GetString()??""); break;
             case "restore" when !restored:
                 restored=true;
-                foreach(var item in m.GetProperty("tabs").EnumerateArray().Take(32+18)){
+                foreach(var item in m.GetProperty("tabs").EnumerateArray().Take(32+19+8)){
                     var id=item.GetProperty("id").GetString()??"";
                     if(layout.WasOpen(id))PopOut(id,item.GetProperty("label").GetString()??"");
                 }
@@ -322,6 +324,15 @@ public sealed class Cockpit : Window
             case "forget":
                 try { saved.Forget(); saved.SetButtons(false); LinkStatus("Saved link forgotten."); }
                 catch(Exception ex) when(SavedLink.StorageFailure(ex)) { LinkStatus("Could not forget the saved link."); }
+                break;
+            case "update" when testProfile == null || Updates.TestSource != null:
+                var manual=m.GetProperty("manual").GetBoolean();
+                var result=await Updates.Check();
+                if(ready)view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type="update", manual, result }));
+                break;
+            case "release" when testProfile == null:
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Updates.Page) { UseShellExecute=true })?.Dispose(); }
+                catch(System.ComponentModel.Win32Exception) { Notice("Could not open your browser."); }
                 break;
             case "inspect" when root.session != null: await root.session.InspectAsync(); break;
             case "fill": Fill(Screen.FromHandle(new WindowInteropHelper(this).Handle)); break;

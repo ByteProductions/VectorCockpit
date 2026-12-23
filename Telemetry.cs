@@ -224,15 +224,16 @@ public sealed class Telemetry : IDisposable
         }
         var hydrogen=Fuel(i?.HydrogenFuel,ref lastHydrogen);
         var quantum=Fuel(i?.HasQuantumFuel==true ? i.QuantumFuel : null,ref lastQuantum);
+        // A compass needs a planet or moon. The game sends altitude only near one, but a heading everywhere.
         return new
         {
-            ship = v?.Name, maker = v?.Manufacturer, mode = v?.MasterMode?.Mode.ToString(),
+            ship = v?.Name, maker = v?.Manufacturer, mode = v?.MasterMode?.Mode.ToString(), modeReady = v?.MasterMode?.Spooled,
             powerSeat = CanAssignPower(frame),
             suitReady = SuitReady(frame),
             journal = Journal?.Poll(frame.Game?.State==GameState.InGame ? actor?.PlayerName : null),
             hull = Ratio(v?.HasHealth == true ? v.Health : null), shields = Ratio(v?.Shields?.Level),
             speed = Num(i?.Speed), altitude = i?.HasAltitude == true ? Num(i.Altitude) : null,
-            radar = Num(i?.RadarAltitude), heading = Num(i?.Heading), climb = Num(i?.VerticalSpeedIndicator),
+            radar = Num(i?.RadarAltitude), heading = v?.Type==VehicleType.Spaceship && i?.HasAltitude!=true ? null : Num(i?.Heading), climb = Num(i?.VerticalSpeedIndicator),
             gforce = Num(i?.GMeter?.Current), hydrogen, quantum,
             lastFuel = new { hydrogen=hydrogen==null ? lastHydrogen : null, quantum=quantum==null ? lastQuantum : null },
             boost = Ratio(i?.Boost?.Reserves), boosting=i?.Boost?.Engaged==true,
