@@ -24,6 +24,8 @@
 <script defer src="names.js"></script>
 <script defer src="wheels.js"></script>
 <script defer src="vector.js"></script>
+<script defer src="brands.js"></script>
+<script defer src="settings.js"></script>
 <script defer src="cockpit.js"></script>
 <style>
     #auto,#wikiUpdate,#updateBox,label:has(#voice),label:has(#restoreWindows){display:none!important}
@@ -46,7 +48,7 @@
   <button id="auto" title="Follow walking, piloting, driving, turret and mining modes" aria-pressed="true">Auto on</button>
   <button id="connect" disabled title="Simulated readings only"><i></i><span id="source">Demo</span></button>
   <button id="edit">Edit panels</button>
-  <button id="style" aria-label="Appearance and tabs" title="Appearance and tabs"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/><path class="knobs" d="M8 3v6m8 0v6m-6 0v6"/></svg></button>
+  <button id="style" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/><path class="knobs" d="M8 3v6m8 0v6m-6 0v6"/></svg></button>
   <button id="fill" aria-label="Toggle full screen" title="Toggle full screen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg></button>
   <button id="exit" aria-label="Close" title="Close">×</button>
 </header>
@@ -132,24 +134,39 @@
   <p>Edit panels changes only the selected Controls layout. Switching keeps both layouts and leaves game permissions unchanged.</p>
   <div class="row"><button data-close>Back</button><button id="deckSwitch" class="primary"></button></div>
 </dialog>
-<dialog id="settings">
-  <h2>Display settings</h2>
-  <div class="fields">
-    <label>Callsign<input id="name" maxlength="18"></label>
-    <label>Typeface<select id="font"><option>Bahnschrift</option><option>Segoe UI</option><option>Consolas</option></select></label>
-    <label>Text size<select id="textSize"><option value="100">100%</option><option value="115">115%</option><option value="130">130%</option></select></label>
-    <label>Clock<select id="clockStyle"><option value="24">24-hour</option><option value="12">12-hour</option></select></label>
-    <label>Accent<input type="color" id="accent"></label>
-    <label>Background<input type="color" id="base"></label>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="row"><h2 id="settingsTitle">Settings</h2><p id="settingsHint"></p><button data-close>Close</button></div>
+  <nav id="settingsNav" aria-label="Settings sections"></nav>
+  <div id="settingsBody">
+  <section id="set-look" data-name="Look" data-remote>
+    <div class="fields">
+      <label>Callsign<input id="name" maxlength="18"></label>
+      <label>Typeface<select id="font"><option>Bahnschrift</option><option>Segoe UI</option><option>Consolas</option></select></label>
+      <label>Text size<select id="textSize"><option value="100">100%</option><option value="115">115%</option><option value="130">130%</option></select></label>
+      <label>Clock<select id="clockStyle"><option value="24">24-hour</option><option value="12">12-hour</option></select></label>
+      <label>Accent<input type="color" id="accent"></label>
+      <label>Background<input type="color" id="base"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="brandColors">Color ship screens by the ship's brand</label>
+    <label id="brandRow" hidden><span></span><input type="color" id="brandColor"></label>
+    <button id="lookReset">Default look</button>
+  </section>
+  <section id="set-warnings" data-name="Warnings" data-remote>
+    <label class="check"><input type="checkbox" id="voice">Speak live ship warnings with the local Windows voice</label>
+    <label class="check"><input type="checkbox" id="largeAlerts">Show urgent warnings in large text</label>
+    <label class="check"><input type="checkbox" id="lowAltitude">Warn when descending fast near the ground</label>
+    <label>Landing fuel reminder<select id="serviceFuel"><option value="10">10% or less</option><option value="20">20% or less</option><option value="25">25% or less</option><option value="35">35% or less</option><option value="50">50% or less</option></select></label>
+  </section>
+  <section id="set-screens" data-name="Screens">
+    <label class="check"><input type="checkbox" id="restoreWindows">Reopen pop-outs at launch</label>
+    <div class="row"><button id="flightPick">Choose Flight controls…</button><button id="newTab">+ New tab</button></div>
+    <h3>Tabs</h3><p id="pagesNote" class="caution" role="status"></p><div id="pages"></div>
+  </section>
+  <section id="set-updates" data-name="Updates" data-host>
+    <label class="check"><input type="checkbox" id="updates">Check GitHub for a new version at launch</label>
+    <div id="updateBox"><button id="updateCheck">Check now</button><span id="updateInfo" role="status"></span></div>
+  </section>
   </div>
-  <label class="check"><input type="checkbox" id="voice">Speak live ship warnings with the local Windows voice</label>
-  <label class="check"><input type="checkbox" id="largeAlerts">Show urgent warnings in large text</label>
-  <label class="check"><input type="checkbox" id="lowAltitude">Warn when descending fast near the ground</label>
-  <label class="check"><input type="checkbox" id="restoreWindows">Reopen pop-outs at launch</label>
-  <div id="updateBox"><label class="check"><input type="checkbox" id="updates">Check GitHub for a new version at launch</label><button id="updateCheck">Check now</button><span id="updateInfo" role="status"></span></div>
-  <label>Landing fuel reminder<select id="serviceFuel"><option value="10">10% or less</option><option value="20">20% or less</option><option value="25">25% or less</option><option value="35">35% or less</option><option value="50">50% or less</option></select></label>
-  <h3>Tabs</h3><div id="pages"></div>
-  <div class="row"><button id="newTab">+ New tab</button><button data-close>Cancel</button><button class="primary" id="saveStyle">Apply</button></div>
 </dialog>
 <dialog id="updateView">
   <h2>New version</h2>

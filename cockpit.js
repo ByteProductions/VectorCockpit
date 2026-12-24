@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const host=null, send=()=>{};
 const key = 'edge-systems.layout.v3';
+const remote=null;
 const fields = {
   speed:['Velocity','m/s',1400], altitude:['Altitude','m'], radar:['Terrain','m'],
   heading:['Heading','°',360], climb:['Vertical speed','m/s'], gforce:['G-load','G',12],
@@ -34,7 +35,7 @@ const defaults = {name:'VECTOR COCKPIT',font:'Bahnschrift',accent:'#70def0',base
   {name:'Controls',items:[]}
 ]};
 installScreens();
-let config = readLayout();
+let config = remote?remote.layout(readLayout()):readLayout();
 config.auto ??= true;
 let page = config.pages.find(p=>!p.hidden), editing=false, data=demo, mode='Demo', actions=[], message='';
 let timer, connection=0, savedLink=false, retryTimer, retryableLink=false;
@@ -162,6 +163,7 @@ function button(text,fn){
   return b;
 }
 function refresh(afterTap=false){
+  brands.paint();
   vector.header();
   syncMining();
   service.update();
@@ -209,7 +211,7 @@ const textScale=()=>[115,130].includes(config.textSize)?config.textSize:100;
 function render(){
   decks.prepare();
   vector.prepare();
-  for(const [prop,id] of [['--bg','base'],['--a','accent'],['--font','font']]) document.documentElement.style.setProperty(prop,config[id]);
+  for(const [prop,id] of [['--bg','base'],['--font','font']]) document.documentElement.style.setProperty(prop,config[id]);
   document.documentElement.style.setProperty('--text',textScale()/100);
   $('brand').textContent=config.name;
   $('tabs').replaceChildren(...(pinned?[page]:config.pages.filter(p=>!p.hidden)).map(screenTab));
@@ -233,6 +235,7 @@ function render(){
     if(p.hidden)return;
     const card=document.createElement('article');
     card.className=p.kind==='action'?'command-panel':p.kind;card.dataset.index=index;
+    if(remote){card.classList.toggle('broad',p.w>2);card.classList.toggle('deep',p.w>2&&p.h>2)}
     card.style.gridArea=p.y+' / '+p.x+' / span '+p.h+' / span '+p.w;
     card.innerHTML=card.lastContent=vector.draw(p);
     if(toolWidgets[p.kind])toolWidgets[p.kind].mount(card.querySelector('section'));
@@ -394,42 +397,6 @@ $('apply').onclick=()=>{
   $('panel').close();save();
 };
 $('hide').onclick=()=>{current.hidden=true;$('panel').close();save()};
-let tabs;
-function drawTabs(){
-  $('pages').replaceChildren();
-  tabs.forEach((p,i)=>{
-    const row=document.createElement('div');row.className='row';
-    const check=document.createElement('input');check.type='checkbox';check.checked=!p.hidden;check.ariaLabel='Show '+p.name;
-    check.onchange=()=>{p.hidden=!check.checked};
-    const input=document.createElement('input');input.type='text';input.value=p.name;input.maxLength=14;input.ariaLabel='Tab name '+(i+1);
-    input.oninput=()=>p.name=input.value.trim();
-    const up=button('↑',()=>{[tabs[i-1],tabs[i]]=[tabs[i],tabs[i-1]];drawTabs()});
-    up.disabled=i===0;up.ariaLabel='Move '+p.name+' left';
-    row.append(check,input,up);$('pages').append(row);
-  });
-  $('newTab').disabled=tabs.length>=32;
-}
-$('style').onclick=()=>{
-  $('serviceFuel').value=config.serviceFuel??25;
-  $('textSize').value=textScale();
-  $('clockStyle').value=halfDay()?'12':'24';
-  for(const k of ['voice','restoreWindows'])$(k).checked=config[k]===true;
-  for(const k of ['largeAlerts','lowAltitude','updates'])$(k).checked=config[k]!==false;
-  for(const k of ['name','font','accent','base'])$(k).value=config[k];
-  tabs=structuredClone(config.pages);drawTabs();show('settings');
-};
-$('newTab').onclick=()=>{tabs.push({name:'Custom '+(tabs.length+1),items:[]});drawTabs();$('settings').scrollTop=$('settings').scrollHeight};
-$('saveStyle').onclick=()=>{
-  if(!tabs.some(t=>!t.hidden)||tabs.some(t=>!t.name)){alert('Name each tab and keep at least one visible.');return}
-  for(const k of ['name','font','accent','base'])config[k]=$(k).value.trim()||defaults[k];
-  for(const k of ['voice','restoreWindows','largeAlerts','lowAltitude','updates'])config[k]=$(k).checked;
-  config.serviceFuel=Number($('serviceFuel').value);
-  config.textSize=Number($('textSize').value);
-  config.clock=$('clockStyle').value;
-  if(!config.voice)send('voice',{cue:'stop'});
-  config.pages=tabs;page=tabs.find(p=>!p.hidden&&p.id===page.id&&p.name===page.name)||tabs.find(p=>!p.hidden);
-  $('settings').close();save();tick();
-};
 $('fill').onclick=()=>host?send('fill'):document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 $('exit').onclick=()=>send('close');
 function checkUpdate(manual){
@@ -467,7 +434,7 @@ function setSource(next,info=''){
   previousContext=null;
   connection++;
   mode=next;message=info;data=next==='Demo'?demo:{};
-  actions=next==='Demo'?demoCommands:[];
+  actions=next==='Demo'&&!remote?demoCommands:[];
   for(const id of ['confirmAction','palette'])if($(id).open)$(id).close();
   render();
 }
@@ -494,6 +461,7 @@ flightKeys.init();
 initControls();
 suitHud.init();
 wheels.init();
+settingsView.init();
 tick();setInterval(tick,1000);
 setSource('Demo');
 startDemo();

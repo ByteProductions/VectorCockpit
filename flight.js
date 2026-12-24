@@ -10,21 +10,36 @@ const quantumField='<svg class="quantumField" aria-hidden="true" viewBox="-320 -
     return '<path d="M94 '+y*.31+'L315 '+y+'" pathLength="100" stroke-dasharray="'+
       (i%3===0?'17 83':'6 94')+'" style="--offset:'+((i*i*17+i*37+side*i*7)%100)+'"/>';
   }).join('')+'</g>').join('')+'</svg>';
-// MISL reports severity. Neither lock nor launch is a separate SDK event.
+// MISL reports severity only. A flashing major light is read as a launch and anything else as a lock.
+// The SDK does not confirm that, so a steady major light keeps the full red warning.
+// The game can leave the light on with nothing in flight, so an unchanged light counts as current for a minute.
+const missileLimit=60000;
 function flightMonitor(){
   let last, warning, nextSpeech=0;
-  let trip, arrival, cut, shieldsLost=false, since=0;
+  let trip, arrival, cut, shieldsLost=false, since=0, launched=false, low='', lit=null;
   const changes=new Map(), spoken=new Map(), bursts=new Map();
   function reset(){
     last=warning=null;changes.clear();spoken.clear();bursts.clear();nextSpeech=0;
-    trip=arrival=cut=null;shieldsLost=false;
+    trip=arrival=cut=null;shieldsLost=launched=false;low='';
+  }
+  // True while the light is new. Coming on, turning major or starting to flash restarts the minute.
+  // Changing seat or mode does not, so this outlives a reset.
+  function currentMissile(s,level,now){
+    if(!level){lit=null;return false}
+    const flashing=s.alerts[9]===5;
+    if(!lit||lit.ship!==s.ship||now-lit.at>10000||level>lit.level||flashing&&!lit.flashing)lit={ship:s.ship,from:now};
+    Object.assign(lit,{level,flashing,at:now});
+    return now-lit.from<missileLimit;
   }
   // Suit oxygen matters where the game reports no breathable air, in or out of a seat.
   const suffocating=s=>s.air==='Unsafe'&&Number.isFinite(s.oxygen)&&Math.round(s.oxygen)<20?['oxygen','Oxygen low',2]:null;
-  // Seconds until the radar range closes at the current descent rate.
+  // Seconds until the radar range closes at the current descent rate. Each step clears a little later
+  // than it starts, so a reading on the edge does not flicker.
   function sinking(s){
-    return config.lowAltitude!==false&&s.landed==='Off'&&s.travel!=='Traveling'&&Number.isFinite(s.radar)&&s.radar>=0&&
-      s.climb<-20&&s.radar/-s.climb<5?['terrain','Pull up',2]:null;
+    const hold=kind=>low===kind||low==='pullup'?1.1:1;
+    const flying=config.lowAltitude!==false&&s.landed==='Off'&&s.travel!=='Traveling'&&Number.isFinite(s.radar)&&s.radar>=0;
+    const left=flying&&s.climb<-20/hold('terrain')?s.radar/-s.climb:Infinity;
+    return left<5*hold('pullup')?'pullup':left<10*hold('terrain')?'terrain':'';
   }
   const jumpLog=s=>s.journal?.status==='Local log'?s.journal.flights.find(e=>e.label==='Jump cut short'):null;
   const stampOf=e=>e?e.time+e.value:'';
@@ -69,7 +84,7 @@ function flightMonitor(){
   }
   function announce(previous,now){
     if(warning&&warning[0]!==previous?.[0])since=now;
-    if(!warning||warning[0]===previous?.[0]||now<nextSpeech&&!['incoming','terrain','jump'].includes(warning[0]))return;
+    if(!warning||warning[0]===previous?.[0]||now<nextSpeech&&!['incoming','pullup','jump'].includes(warning[0]))return;
     const cue=warning[0];
     if(now<(spoken.get(cue)??0))return;
     spoken.set(cue,now+12000);
@@ -112,12 +127,15 @@ function flightMonitor(){
     else if(last?.powered&&last.faces.some(n=>n>0))shieldsLost=true;
     for(const [k,t] of changes)if(now-t>=850)changes.delete(k);
     const level=i=>s.alerts?.[i]>=5?2:s.alerts?.[i]>=3?1:0;
-    const missile=level(9),hit=level(8),prox=level(7);
+    const light=level(9),missile=currentMissile(s,light,now)?light:0,hit=level(8),prox=level(7);
+    // Once launched, it stays incoming until the light leaves major, even if the flashing stops.
+    launched=missile===2&&(launched||s.alerts[9]===5);
+    low=sinking(s);
     const previous=warning;
-    warning=missile?[missile===2?'incoming':'missile',missile===2?'Incoming missile':'Missile warning',missile]:sinking(s)||(
+    warning=missile?[launched?'incoming':'missile',launched?'Incoming missile':'Missile lock',missile]:low==='pullup'?['pullup','Pull up',2]:(
       s.hull!=null&&s.hull<=25?['hull','Hull critical',2]:broken(s,now)||(
       shieldsLost?['shields','Shields down',2]:suffocating(s)||(
-      hit?['hit','Projectile hit',hit]:prox?['proximity','Proximity',prox]:null)));
+      low?['terrain','Terrain',1]:hit?['hit','Projectile hit',hit]:prox?['proximity','Proximity',prox]:light?['light','Missile light still on',1]:null)));
     last={id,craft,at:now,faces,hull:s.hull,powered,travel:s.travel};
     return announce(previous,now);
   }
@@ -130,9 +148,9 @@ function flightMonitor(){
     const tone=warning?.[2]===2?'danger':'caution';
     if(badge.className!==tone)badge.className=tone;
     const banner=$('alertBanner');
-    // A missile stays up while reported. Lasting conditions step back to the footer.
+    // A current missile stays up. Lasting conditions step back to the footer.
     const large=warning?.[2]===2&&warning[0]!=='hit'&&warning[0]!=='proximity'&&!editing&&!pinned&&config.largeAlerts!==false&&
-      (warning[0]==='incoming'||now-since<4000);
+      (['incoming','missile'].includes(warning[0])||now-since<4000);
     if(banner.hidden===!!large)banner.hidden=!large;
     if(large&&banner.firstChild.textContent!==label)banner.firstChild.textContent=label;
     const missile=['incoming','missile'].includes(warning?.[0])?tone:'';

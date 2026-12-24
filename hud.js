@@ -68,7 +68,7 @@ function alignment(){
   const dial=(k,r,color)=>'<circle cx="160" cy="118" r="'+r+'" pathLength="100" stroke="#233e50" stroke-width="5"/>'+
     '<circle cx="160" cy="118" r="'+r+'" pathLength="100" stroke="'+color+'" stroke-width="5" stroke-dasharray="'+amount(k)+' 100" transform="rotate(-90 160 118)"/>';
   const gap=52+(100-amount('calibration'))*.22;
-  return '<g class="aligning'+(amount('spool')===100&&amount('calibration')===100?' locked':'')+'">'+dial('spool',84,'#8298ff')+dial('calibration',77,'var(--a)')+
+  return '<g class="aligning'+(amount('spool')===100&&amount('calibration')===100?' locked':'')+'">'+dial('spool',84,'#8298ff')+dial('calibration',77,'var(--aim,var(--a))')+
     [45,135,225,315].map(turn=>'<path d="M-6 -7 0 0 6 -7" stroke-width="2.4" transform="translate(160 118) rotate('+turn+') translate(0 -'+gap.toFixed(1)+')"/>').join('')+'</g>';
 }
 // One ring fills with the distance covered. It needs the full trip length, so a jump joined late shows none.
@@ -84,7 +84,7 @@ function tripBar(){
 // The log names a chosen target before the drive starts aligning. Leaving the seat or arriving ends it.
 function pickedTarget(s=data){
   const last=s.journal?.status==='Local log'?s.journal.flights.find(e=>['Route selected','Quantum arrival','Left controls'].includes(e.label)):null;
-  return last?.label==='Route selected'?logName(last.value):'';
+  return last?.label==='Route selected'?placeName(last.value):'';
 }
 // What the drive is doing now. The game names a target only while aligning or travelling.
 function quantumStatus(s=data){
@@ -144,8 +144,8 @@ function shieldScope(follow=false,diagram=null){
     model=speedLines+'<g class="airframe" stroke-linejoin="round"></g>';
   }else{
     const damage=hullDamage();
-    if(profile.topDamage!==damage){
-      profile.topDamage=damage;
+    if(profile.topDamage!==damage||profile.topTint!==hullTint){
+      profile.topDamage=damage;profile.topTint=hullTint;
       profile.top=projectedShip(0,Math.PI/2-.64,false,profile.faces,0,0,damage);
     }
     model='<g stroke-linejoin="round">'+profile.top+'</g>';

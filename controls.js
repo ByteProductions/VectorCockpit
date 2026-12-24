@@ -356,7 +356,7 @@ function initControls(){
   $('commands').onclick=()=>openActions(({foot:'On foot',mining:'Mining',systems:'Power',weapons:'Weapon systems',nav:'Navigation'})[page.id]);
   $('category').onchange=drawActions;
   $('filter').oninput=drawActions;
-  $('enable').onclick=()=>{$('palette').close();$('connect').click()};
+  $('enable').onclick=()=>{$('palette').close();settingsView.open('set-connection')};
   $('grid').addEventListener('click',e=>{
     if(!e.isTrusted||editing)return;
     const assignment=e.target.closest('[data-power]')?.dataset.power;

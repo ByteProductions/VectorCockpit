@@ -105,6 +105,9 @@ function readLayout(){
     const saved=JSON.parse(sampleStore.getItem(key)??sampleStore.getItem('edge-systems.layout.v2'));
     if(saved?.pages?.some(p=>!p.hidden)){
       if(saved.name==='EDGE SYSTEMS')saved.name=defaults.name;
+      const recipes=saved.pages.find(p=>p.id==='blueprints');
+      // Only the untouched old layout moves to the one-screen version.
+      if(recipes&&JSON.stringify(recipes.items)===originalBlueprints)recipes.items=structuredClone(defaults.pages.find(p=>p.id==='blueprints').items);
       const controls=saved.pages.find(p=>p.id==='controls');
       if(controls&&!controls.items.length)controls.items=starterKeys();
       return saved;
@@ -128,7 +131,7 @@ function readLayout(){
   return structuredClone(defaults);
 }
 
-let originalFoot;
+let originalFoot,originalBlueprints;
 function installScreens(){
   Object.assign(fields,{
     doors:['Doors'],locks:['Locks'],esp:['ESP'],cruise:['Cruise'],gsafe:['G-safe'],limiter:['Speed limiter'],
@@ -156,9 +159,14 @@ function installScreens(){
     singlePip:'Off',fadePips:'On',magnified:'Off',convergence:'On',advancedHud:'On',hudLabels:'On',flightNight:'Off',
     armament:['Laser repeater','Laser repeater','Ballistic cannon','Distortion cannon'].map((name,i)=>({name,selected:i<2,ready:i<3,powered:true})),
     pods:[{name:'Decoy',count:24},{name:'Noise',count:6}],
-    events:[{time:'09:42:08',name:'ActorEnterSeat'},{time:'09:38:54',name:'ActorSpawn'}].reverse(),
+    events:[{time:'09:42:08',name:'ActorEnterSeat',ship:'Crusader C1 Spirit'},{time:'09:38:54',name:'ActorSpawn'}].reverse(),
+    heldContracts:[
+      {title:'Priority delivery',time:'09:39:20',state:'Active',done:2,total:3,open:['Deliver the cargo to the receiving station on Hurston.']},
+      {title:'Survey the belt',time:'09:31:05',state:'Active',done:0,total:2,open:['Scan three asteroids','Return to ARC-L1']},
+      {title:'Relay repair',time:'09:12:44',state:'Active',done:1,total:2,open:['Replace the damaged fuse']},
+      {title:'Supply run',time:'08:50:10',state:'Complete',done:2,total:2,open:[],ended:'09:30:12'}],
     contract:{title:'Priority delivery',giver:'Local dispatch',objective:'Deliver the cargo to the receiving station on Hurston.',done:2,total:3},
-    fps:94,serverFps:28,ping:32,loss:0,mainMs:8.7,renderMs:5.9,frameMs:10.6,gpu:9.1,vram:9271,budget:15360,hitches:2,debugEnabled:true
+    fps:94,serverFps:28,ping:32,loss:0,mainMs:8.7,renderMs:5.9,frameMs:10.6,gpu:9.1,vram:9271,budget:15360,hitches:2,shard:'Demo server 01',debugEnabled:true
   });
   const [flight,foot,systems,controls]=defaults.pages;
   controls.items=starterKeys();
@@ -166,6 +174,7 @@ function installScreens(){
   const screen=(id,name,...items)=>({id,name,items});
   const column=(kind,x,w=4)=>panel(kind,x,1,w,4);
   originalFoot=JSON.stringify(foot.items);
+  originalBlueprints=JSON.stringify([column('recipes',1),column('materials',5),column('refinery',9)]);
   foot.items=[column('personal',1,3),...['oxygen','temperature','water','food','air','outside','pressure','gravity','radiation','jurisdiction']
     .map((kind,i)=>panel(kind,[4,6,8,10,11,4,6,8,9,11][i],1+Math.floor(i/5),i===3||i===7?1:2)),
     panel('condition',4,3,3,2),panel('events',7,3,3,2),panel('brief',10,3,3,2)];
@@ -182,7 +191,7 @@ function installScreens(){
     screen('contracts','Contracts',column('mission',1,5),column('position',6),column('events',10,3)),
     screen('alerts','Alerts',column('warnings',1,5),column('defence',6,3),column('events',9)),
     screen('mining','Mining',column('scan',1),column('fracture',5),column('refinery',9)),
-    screen('blueprints','Blueprints',column('recipes',1),column('materials',5),column('refinery',9)),
+    screen('blueprints','Blueprints',column('recipes',1,6),column('materials',7,3),column('refinery',10,3)),
     screen('keybinds','Keybinds',column('bindings',1,12)),
     screen('social','Social',column('crew',1,7),column('position',8,5)),
     screen('org','Org',column('operations',1,7),column('crew',8,5)),
@@ -225,12 +234,62 @@ function position(){
     (data.places||[]).map(escapeText).join(' / ')+(data.places?.length?'':fmt(data.location))+'</strong>'+
     instruments(['jurisdiction','armistice','crime']);
 }
+// The SDK reports only the tracked contract. The optional log reader adds the rest from this session.
+// One timeline from the game's own events plus the optional log reader. Colors: good, note, bad.
+const eventText={
+  ActorSpawn:['Spawned into the world',''],ActorDead:['You died','bad'],ActorRespawn:['Respawned','good'],
+  ActorDowned:['You are down. Medical help needed','bad'],ActorLeaveSeat:['Left the seat',''],ActorEnterSeat:['Took a seat','']
+};
+const seconds=time=>time.split(':').reduce((n,p)=>n*60+ +p,0);
+function sessionEvents(now=seconds(new Date().toLocaleTimeString('en-GB'))){
+  const rows=[],add=(time,text,tone='')=>{if(time)rows.push({time,text,tone})};
+  const log=data.journal?.status==='Local log'?data.journal:null;
+  for(const e of [...data.events||[]].reverse()){
+    const [text,tone]=eventText[e.name]||[e.name.replace(/^Actor/,'').replace(/([a-z])([A-Z])/g,'$1 $2'),''];
+    add(e.time,e.name==='ActorEnterSeat'&&e.ship?'Boarded '+e.ship:text,tone);
+  }
+  const left=(data.events||[]).filter(e=>e.name==='ActorLeaveSeat').map(e=>seconds(e.time));
+  for(const e of log?.flights||[]){
+    const value=logName(e.value),place=placeName(e.value);
+    if(e.label==='Route selected')add(e.time,'Quantum route set'+(place?' to '+place:''),'info');
+    else if(e.label==='Quantum arrival')add(e.time,place?'Arrived at '+place:'Quantum jump finished','good');
+    else if(e.label==='Jump cut short')add(e.time,e.value==='Cancelled'?'You cancelled the jump':'Jump cut short. '+e.value,e.value==='Cancelled'?'':'note');
+    // The game reports leaving a seat as well. Show it once.
+    else if(e.label==='Left controls'&&!left.some(t=>Math.abs(t-seconds(e.time))<=3))add(e.time,'Left the controls of '+value);
+  }
+  for(const e of log?.injuries||[])add(e.time,e.label+' injured. '+e.value,e.value==='Tier 1'?'bad':'note');
+  for(const c of heldContracts()){
+    if(c.title!=='Accepted earlier')add(c.time,'Contract accepted. '+c.title,'info');
+    if(c.ended)add(c.ended,'Contract '+c.state.toLowerCase()+'. '+c.title,{Complete:'good',Failed:'bad'}[c.state]||'note');
+  }
+  // Times carry no date. Sorting by age keeps the order right across midnight.
+  const age=r=>(now-seconds(r.time)+86400+60)%86400;
+  return rows.map((r,i)=>[r,age(r),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).slice(0,40).map(r=>r[0]);
+}
+function eventList(){
+  const rows=sessionEvents();
+  return rows.length?list(rows.map(e=>'<div class="eventRow '+e.tone+'"><span>'+escapeText(e.text)+'</span><time>'+clockText(e.time)+'</time></div>')):empty('Nothing has happened yet this session');
+}
+const heldContracts=()=>data.journal?.status==='Local log'?data.journal.contracts||[]:data.heldContracts||[];
+function contractList(){
+  const all=heldContracts(),same=t=>(t||'').trim().toLowerCase()===(data.contract?.title||'').trim().toLowerCase();
+  if(!all.length)return '<div class="held"><div class="caption">'+(data.journal?.status==='Local log'?'No other contracts in this session\'s log':'Tap '+mode+' at the top and turn on the log reader to list every contract')+'</div></div>';
+  const active=all.filter(c=>c.state==='Active').length;
+  // Several contracts can share a name. The game does not say which of them is tracked.
+  const single=all.filter(c=>c.state==='Active'&&same(c.title)).length===1;
+  return '<div class="held"><div class="caption">'+active+' active this session</div><div class="scroll">'+all.map(c=>{
+    const on=c.state==='Active',tracked=on&&single&&same(c.title);
+    return '<div class="heldRow'+(on?'':' ended')+(tracked?' tracked':'')+'">'+
+      pair(c.title,on?(tracked?'Tracked':c.total?c.done+' / '+c.total:'Active'):c.state,on?'':c.state==='Complete'?'ok':c.state==='Failed'?'danger':'off')+
+      (on&&!tracked?c.open.slice(0,2).map(t=>'<p>'+escapeText(t)+'</p>').join(''):'')+'</div>';
+  }).join('')+'</div></div>';
+}
 function mission(){
   const c=data.contract;
-  if(!c)return empty('Track a contract in the game to see its current objective here.');
+  if(!c)return heldContracts().length?contractList():empty('Track a contract in the game to see its current objective here.')+contractList();
   return '<div class="scroll"><div class="caption">'+fmt(c.giver)+'</div><strong class="feature">'+fmt(c.title)+'</strong>'+
     '<p>'+fmt(c.objective||'No active objective')+'</p></div><div>'+pair('Objectives',c.done+' / '+c.total)+track(c.total?100*c.done/c.total:0)+'</div>'+
-    (c.ends?pair('Deadline',new Date(c.ends).toLocaleString(undefined,{hour12:halfDay()})):'');
+    (c.ends?pair('Deadline',new Date(c.ends).toLocaleString(undefined,{hour12:halfDay()})):'')+contractList();
 }
 function warnings(){
   const names=['Power','Weapons','Thrusters','Shields','Cooling','Quantum','Radar','Proximity','Hit','Missile'];
@@ -253,11 +312,11 @@ const screenWidgets={
   route:{name:'Quantum route',size:[3,4],draw:route},
   jump:{name:'Drive alignment',size:[3,2],draw:()=>stack([bar('spool'),bar('calibration')])},
   position:{name:'Local space',size:[3,4],draw:position},
-  mission:{name:'Tracked contract',size:[3,4],draw:mission},
+  mission:{name:'Contracts',size:[3,4],draw:mission},
   warnings:{name:'Annunciators',size:[3,4],draw:warnings},
-  events:{name:'Session events',size:[3,2],draw:()=>data.events?.length?list([...data.events].reverse().map(e=>pair(e.name.replace(/^Actor/,'').replace(/([a-z])([A-Z])/g,'$1 $2'),clockText(e.time)))):empty('No seat or character events this session')},
+  events:{name:'Session events',size:[3,2],draw:eventList},
   timings:{name:'Frame timing',size:[3,3],draw:()=>performancePanel(['fps','frameMs','mainMs','renderMs','gpu'])},
-  network:{name:'Network & server',size:[3,3],draw:()=>performancePanel(['ping','loss','serverFps','hitches'])},
+  network:{name:'Network & server',size:[3,3],draw:()=>(data.debugEnabled?pair('Server',data.shard||'Not reported'):'')+performancePanel(['ping','loss','serverFps','hitches'])},
   memory:{name:'Video memory',size:[3,3],draw:()=>performancePanel(['vram','budget'])+(data.budget?track(data.vram*100/data.budget,true):'')}
 };
 const mfdPages=['systems','flight','fuel','suit','drive','defence','loadout','pods','route','jump','events','network','assists','gunnery','warnings','condition','comms','service','landing'];

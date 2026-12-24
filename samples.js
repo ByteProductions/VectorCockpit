@@ -62,7 +62,7 @@ function startDemo(){
     if(!Object.hasOwn(scenarios,id))return;
     const wanted=['alert','flight','quantum'].includes(id)?'flight':id==='landing'?'mfd':id;
     const target=config.pages.find(p=>p.id===wanted&&!p.hidden);
-    if(!target){notify('Show this screen in Display settings first.');return false}
+    if(!target){notify('Show this screen in Settings → Screens first.');return false}
     document.querySelectorAll('dialog[open]').forEach(d=>d.close());
     if(editing)$('edit').click();
     scenario=id;started=performance.now();

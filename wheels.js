@@ -180,7 +180,7 @@ function radialWheel(id,{ready,groups,run,note}){
     svg.addEventListener('click',pick);
     svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}});
   }
-  return {init,open,close,seated:ready,update:()=>{if(dialog().open)draw()}};
+  return {init,open,close,seated:()=>!remote&&ready(),update:()=>{if(dialog().open)draw()}};
 }
 
 const emoteGroups=[
