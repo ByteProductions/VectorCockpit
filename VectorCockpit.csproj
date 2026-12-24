@@ -4,7 +4,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
     <OutputType>WinExe</OutputType>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Product>Vector Cockpit</Product>
     <Company>ByteProductions</Company>
     <Nullable>enable</Nullable>
@@ -22,6 +22,6 @@
     <Content Include="ui/**/*;sdk/LICENSE;sdk/NOTICE;sdk/SDK_VERSION.md;LICENSE;README.md;GUIDE.md;CONTROL-AUDIT.md" CopyToOutputDirectory="PreserveNewest" />
     <Compile Remove="tests/**/*.cs;concepts/**/*.cs" />
     <InternalsVisibleTo Include="Checks" />
-    <Content Include="docs/vector-flight.png;docs/vector-quantum-jump.png;docs/vector-ship-wheel.png;docs/vector-ground.png;docs/vector-on-foot.png;docs/vector-mfd.png;docs/vector-mining.png;docs/vector-cockpit.svg;docs/vector-demo.svg;docs/vector-download.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="docs/vector-flight.png;docs/vector-quantum-jump.png;docs/vector-ship-wheel.png;docs/vector-ground.png;docs/vector-on-foot.png;docs/vector-mfd.png;docs/vector-mining.png;docs/vector-phone.png;docs/vector-cockpit.svg;docs/vector-demo.svg;docs/vector-download.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

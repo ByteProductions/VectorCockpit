@@ -62,7 +62,8 @@ public sealed class Telemetry : IDisposable
                     {
                         if(item.Type is GameEvent.Types.GameEventType.ActorEnterSeat or GameEvent.Types.GameEventType.ActorLeaveSeat)
                             fuelSource=null;
-                        events.Enqueue(new { time = DateTime.Now.ToString("HH:mm:ss"), name = item.Type.ToString() });
+                        events.Enqueue(new { time = DateTime.Now.ToString("HH:mm:ss"), name = item.Type.ToString(),
+                            ship = item.Type==GameEvent.Types.GameEventType.ActorEnterSeat ? reader.Current.Vehicle?.State?.Name : null });
                         if (events.Count > 30) events.Dequeue();
                     }
                 long now = Environment.TickCount64;
@@ -286,7 +287,7 @@ public sealed class Telemetry : IDisposable
             fps = Num(debug?.Fps), frameMs = Num(debug?.FrameTimeMs), gpu = debug?.HasGpuMs == true ? Num(debug.GpuMs) : null,
             mainMs = Num(debug?.MainThreadMs), renderMs = Num(debug?.RenderThreadMs), vram = debug?.Vram?.UsedMb,
             budget = debug?.Vram?.BudgetMb, ping = Num(debug?.Network?.PingMs), loss = Num(debug?.Network?.PacketLossPercent),
-            serverFps = Num(debug?.Server?.Fps), hitches = debug?.Server?.HitchCount, debugEnabled = debug != null
+            serverFps = Num(debug?.Server?.Fps), hitches = debug?.Server?.HitchCount, shard = debug?.HasShardName==true ? debug.ShardName : null, debugEnabled = debug != null
         };
     }
 

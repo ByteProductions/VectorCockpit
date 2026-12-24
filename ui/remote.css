@@ -1,0 +1,46 @@
+/* Phone, tablet and second PC. Desktop-only and command controls are left out. */
+.remote :is(#commands,#edit,#controlProfile,#journalButton,#refineryReady,.suitKeys,[data-setup-power]){display:none!important}
+.remote #settings :is(label:has(#voice),label:has(#name)){display:none!important}
+.remote #connect{pointer-events:none}
+.remote #fill:not(.can){display:none}
+.remote body{padding-left:max(.9rem,env(safe-area-inset-left));padding-right:max(.9rem,env(safe-area-inset-right));padding-bottom:env(safe-area-inset-bottom);-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+#homeTip{position:fixed;z-index:4;left:50%;bottom:calc(2.8rem + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(34rem,94vw);display:flex;align-items:center;gap:1rem;padding:.8rem 1rem;background:#112530;border:1px solid var(--a);font-size:1rem;line-height:1.4}
+#homeTip b{display:block;color:var(--a)}
+#homeTip button{flex:none;margin-left:auto}
+@media(max-width:1250px){.remote .vectorFlight .heading small{display:none}}
+
+/* Stacked layout. Columns follow the width of the screen: 2 on phones and 4 on tablets.
+   Panels grow to fill a tall screen and scroll on a short one. */
+.stacked{--columns:2;--whole:2;font-size:calc(var(--text,1)*clamp(11.5px,3.4vw,14px))}
+.stacked body,.stacked body:has(#mfdStrip:not([hidden])){grid-template-rows:auto minmax(0,1fr) auto;padding-inline:max(.7rem,env(safe-area-inset-left)) max(.7rem,env(safe-area-inset-right));padding-top:env(safe-area-inset-top)}
+.stacked header{flex-wrap:wrap;gap:.3rem;padding:.35rem 0 0;zoom:1;border:0}
+.stacked header button{font-size:.8rem;padding:0 .6rem}
+.stacked :is(.brand,#ordinal,#prev,#next,#layout,#mfdStrip,#summary,#stats,#annunciators){display:none!important}
+.stacked #craftTitle{display:flex;flex:1;min-width:0;border:0;padding:0}
+.stacked #tabs{order:2;flex:1 0 100%;height:2.9rem}
+.stacked #tabs button{flex:1 0 auto;max-width:none;padding:0 .95rem;font-size:.95rem}
+.stacked #grid{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto;grid-auto-flow:dense;align-content:stretch;overflow-y:auto;scrollbar-width:none}
+.stacked #grid article{grid-area:auto!important;min-height:7.7rem}
+.stacked #grid article.broad{grid-column:span 2!important;min-height:11.8rem}
+.stacked #grid article.deep{min-height:24rem}
+.stacked #grid article:is(.scan,.fracture){min-height:31rem}
+.stacked #grid article:is(.vehicle,.personal){grid-column:span var(--whole)!important;min-height:31rem}
+.stacked #grid article.systems{min-height:15.9rem}
+.stacked #grid .read b{flex-shrink:0;overflow:visible;font-size:min(2.2rem/var(--text,1),19cqw,42cqh)}
+.stacked #grid .read.large b{font-size:min(4.2rem/var(--text,1),17cqw,43cqh)}
+.stacked #grid .dial{height:min(9rem,42cqh);align-self:center}
+.stacked footer{flex-wrap:wrap;gap:.2rem .9rem;padding:.35rem 0;font-size:.8rem}
+.stacked #alertBanner{font-size:min(3rem,9vw)}
+.stacked dialog{width:94vw;max-width:46rem}
+.stacked #settings{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr);height:fit-content}
+.stacked #settingsHint{display:none}
+.stacked #settingsNav{grid-row:2;flex-direction:row;width:100%;max-width:none;border:0;padding:0;margin-bottom:1rem}
+.stacked #settingsNav button{flex:1 1 50%;max-width:none;height:2.9rem;text-align:center}
+@media(max-width:559px){.stacked .fields{grid-template-columns:minmax(0,1fr)}.stacked #craftTitle .tag{display:none}}
+@media(min-width:560px){.stacked{--columns:4;--whole:4;font-size:calc(var(--text,1)*clamp(12px,1.75vw,24px))}}
+/* On a phone held sideways the ship or suit stands beside the readings. */
+@media(min-width:480px) and (max-height:430px){
+ .stacked{--columns:4;--whole:2;font-size:calc(var(--text,1)*12px)}
+ .stacked #tabs{order:0;flex:1 0 8rem;height:2.55rem}
+ .stacked #grid article:is(.vehicle,.personal){grid-row:span 3!important;min-height:0}
+}

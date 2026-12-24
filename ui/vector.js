@@ -80,13 +80,13 @@ const groundItems=[
 ].map(([kind,x,y,w,h])=>({kind,x,y,w,h}));
 function prepare(){
  const deck=page.id==='flight'||page.id==='ground';
- const enabled=deck&&!editing&&(page.vector??stock());
+ const enabled=deck&&!editing&&(page.vector??stock())&&!remote?.stacked();
  flying=enabled&&page.id==='flight';
  driving=enabled&&page.id==='ground';
  document.body.dataset.screen=page.id;
  $('grid').classList.toggle('vectorFlight',flying);
  $('grid').classList.toggle('vectorGround',driving);
- $('layout').hidden=!deck||editing||!!pinned;
+ $('layout').hidden=!deck||editing||!!pinned||!!remote?.stacked();
  $('layout').textContent=enabled?'Grid':'Vector';
  $('layout').title=enabled?'Show your editable grid':'Show the Vector deck';
  const visible=config.pages.filter(p=>!p.hidden);

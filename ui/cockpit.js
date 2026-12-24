@@ -3,6 +3,8 @@ const $ = id => document.getElementById(id);
 const host = window.chrome?.webview;
 const send = (type, data = {}) => host?.postMessage({type, connection, ...data});
 const key = 'edge-systems.layout.v3';
+// Set only on a paired phone, tablet or second PC, which can show readings but not send anything.
+const remote = window.vectorRemote;
 const fields = {
   speed:['Velocity','m/s',1400], altitude:['Altitude','m'], radar:['Terrain','m'],
   heading:['Heading','°',360], climb:['Vertical speed','m/s'], gforce:['G-load','G',12],
@@ -35,7 +37,7 @@ const defaults = {name:'VECTOR COCKPIT',font:'Bahnschrift',accent:'#70def0',base
   {name:'Controls',items:[]}
 ]};
 installScreens();
-let config = readLayout();
+let config = remote?remote.layout(readLayout()):readLayout();
 config.auto ??= true;
 let page = config.pages.find(p=>!p.hidden), editing=false, data=demo, mode='Demo', actions=[], message='';
 let timer, connection=0, savedLink=false, retryTimer, retryableLink=false;
@@ -163,6 +165,7 @@ function button(text,fn){
   return b;
 }
 function refresh(afterTap=false){
+  brands.paint();
   vector.header();
   syncMining();
   service.update();
@@ -210,7 +213,7 @@ const textScale=()=>[115,130].includes(config.textSize)?config.textSize:100;
 function render(){
   decks.prepare();
   vector.prepare();
-  for(const [prop,id] of [['--bg','base'],['--a','accent'],['--font','font']]) document.documentElement.style.setProperty(prop,config[id]);
+  for(const [prop,id] of [['--bg','base'],['--font','font']]) document.documentElement.style.setProperty(prop,config[id]);
   document.documentElement.style.setProperty('--text',textScale()/100);
   $('brand').textContent=config.name;
   $('tabs').replaceChildren(...(pinned?[page]:config.pages.filter(p=>!p.hidden)).map(screenTab));
@@ -234,6 +237,7 @@ function render(){
     if(p.hidden)return;
     const card=document.createElement('article');
     card.className=p.kind==='action'?'command-panel':p.kind;card.dataset.index=index;
+    if(remote){card.classList.toggle('broad',p.w>2);card.classList.toggle('deep',p.w>2&&p.h>2)}
     card.style.gridArea=p.y+' / '+p.x+' / span '+p.h+' / span '+p.w;
     card.innerHTML=card.lastContent=vector.draw(p);
     if(toolWidgets[p.kind])toolWidgets[p.kind].mount(card.querySelector('section'));
@@ -395,42 +399,6 @@ $('apply').onclick=()=>{
   $('panel').close();save();
 };
 $('hide').onclick=()=>{current.hidden=true;$('panel').close();save()};
-let tabs;
-function drawTabs(){
-  $('pages').replaceChildren();
-  tabs.forEach((p,i)=>{
-    const row=document.createElement('div');row.className='row';
-    const check=document.createElement('input');check.type='checkbox';check.checked=!p.hidden;check.ariaLabel='Show '+p.name;
-    check.onchange=()=>{p.hidden=!check.checked};
-    const input=document.createElement('input');input.type='text';input.value=p.name;input.maxLength=14;input.ariaLabel='Tab name '+(i+1);
-    input.oninput=()=>p.name=input.value.trim();
-    const up=button('↑',()=>{[tabs[i-1],tabs[i]]=[tabs[i],tabs[i-1]];drawTabs()});
-    up.disabled=i===0;up.ariaLabel='Move '+p.name+' left';
-    row.append(check,input,up);$('pages').append(row);
-  });
-  $('newTab').disabled=tabs.length>=32;
-}
-$('style').onclick=()=>{
-  $('serviceFuel').value=config.serviceFuel??25;
-  $('textSize').value=textScale();
-  $('clockStyle').value=halfDay()?'12':'24';
-  for(const k of ['voice','restoreWindows'])$(k).checked=config[k]===true;
-  for(const k of ['largeAlerts','lowAltitude','updates'])$(k).checked=config[k]!==false;
-  for(const k of ['name','font','accent','base'])$(k).value=config[k];
-  tabs=structuredClone(config.pages);drawTabs();show('settings');
-};
-$('newTab').onclick=()=>{tabs.push({name:'Custom '+(tabs.length+1),items:[]});drawTabs();$('settings').scrollTop=$('settings').scrollHeight};
-$('saveStyle').onclick=()=>{
-  if(!tabs.some(t=>!t.hidden)||tabs.some(t=>!t.name)){alert('Name each tab and keep at least one visible.');return}
-  for(const k of ['name','font','accent','base'])config[k]=$(k).value.trim()||defaults[k];
-  for(const k of ['voice','restoreWindows','largeAlerts','lowAltitude','updates'])config[k]=$(k).checked;
-  config.serviceFuel=Number($('serviceFuel').value);
-  config.textSize=Number($('textSize').value);
-  config.clock=$('clockStyle').value;
-  if(!config.voice)send('voice',{cue:'stop'});
-  config.pages=tabs;page=tabs.find(p=>!p.hidden&&p.id===page.id&&p.name===page.name)||tabs.find(p=>!p.hidden);
-  $('settings').close();save();tick();
-};
 $('fill').onclick=()=>host?send('fill'):document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 $('exit').onclick=()=>send('close');
 function checkUpdate(manual){
@@ -456,16 +424,18 @@ $('exit').hidden=!host;
 let rememberedButtons=false,keySetup,committedKeys;
 $('controls').onchange=()=>{
   $('keyboardOptions').disabled=!$('controls').checked;
+  $('keysOff').hidden=$('controls').checked;
 };
-$('connect').onclick=()=>{
+settingsView.before.push(()=>{
   $('logOpt').checked=localStorage.getItem('edge-systems.journal')==='yes';
   $('controls').checked=rememberedButtons;
   if(keySetup)loadKeyHints(keySetup);
   $('controls').onchange();
   $('linkInfo').textContent=host?(savedLink?'Saved link available · 127.0.0.1:2942':'Local only  /  127.0.0.1:2942'):'Open VectorCockpit.exe for live data. Browser preview is offline.';
   $('live').disabled=$('phrase').disabled=$('controls').disabled=!host;
-  show('link');
-};
+  $('live').textContent=mode==='Live'?'Save and reconnect':'Connect';
+});
+$('connect').onclick=()=>settingsView.open('set-connection');
 function setSource(next,info=''){
   flightHud.reset();
   service.reset();
@@ -481,11 +451,11 @@ function setSource(next,info=''){
   previousContext=null;
   connection++;
   mode=next;message=info;data=next==='Demo'?demo:{};
-  actions=next==='Demo'?demoCommands:[];
+  actions=next==='Demo'&&!remote?demoCommands:[];
   for(const id of ['confirmAction','palette','inventory'])if($(id).open)$(id).close();
   render();
 }
-$('demo').onclick=()=>{$('link').close();setSource('Demo');send('demo')};
+$('demo').onclick=()=>{$('settings').close();setSource('Demo');send('demo')};
 function connectGame(reuse,controls=false,keys,restore=false){
   if(restore&&rememberedButtons)keys=committedKeys;
   retryableLink=reuse;
@@ -503,7 +473,7 @@ $('live').onclick=()=>{
   localStorage.setItem('edge-systems.journal',$('logOpt').checked?'yes':'no');
   committedKeys=uniqueKeys(chosen)?chosen:undefined;
   connectGame(!$('phrase').value,$('controls').checked,$('controls').checked?committedKeys:undefined);
-  $('phrase').value='';$('link').close();
+  $('phrase').value='';$('settings').close();
 };
 $('forget').onclick=()=>show('forgetLink');
 $('forgetYes').onclick=()=>{send('forget');$('forgetLink').close()};
@@ -512,7 +482,13 @@ function retrySaved(){
   if(editing||document.querySelector('dialog[open]'))retryTimer=setTimeout(retrySaved,5000);
   else connectGame(true,false,undefined,true);
 }
-host?.addEventListener('message',({data:envelope})=>{
+(remote||host)?.addEventListener('message',({data:envelope})=>{
+  if(envelope.type==='source'){
+    setSource(envelope.mode,envelope.message||{Connecting:'Waiting for the game…',Offline:'Your PC has no game connection'}[envelope.mode]);
+    connection=envelope.connection;
+    return;
+  }
+  if(envelope.type==='devices'){deviceScreen.receive(envelope);return}
   if(envelope.type==='instrument'&&!pinned){openInstrument(envelope.display);return}
   if(envelope.type==='update'){showUpdate(envelope);return}
   if(envelope.type==='notice'){notify(envelope.info);return}
@@ -537,11 +513,11 @@ host?.addEventListener('message',({data:envelope})=>{
     }
     savedLink=envelope.saved;
     rememberedButtons=savedLink&&!!envelope.buttons;
-    if(!$('link').open||!savedLink){$('controls').checked=rememberedButtons;$('controls').onchange()}
+    if(!$('settings').open||!savedLink){$('controls').checked=rememberedButtons;$('controls').onchange()}
     $('forget').hidden=!savedLink;
     $('phrase').placeholder=savedLink?'Saved · paste only to replace':'Paste from the game';
     if(envelope.info){
-      if($('link').open)$('linkInfo').textContent=envelope.info;else notify(envelope.info);
+      if($('settings').classList.contains('linking')&&$('settings').open)$('linkInfo').textContent=envelope.info;else notify(envelope.info);
       retryableLink=savedLink&&envelope.stored;
     }
     if(envelope.startup&&savedLink&&mode==='Demo')connectGame(true,false,undefined,true);
@@ -607,6 +583,9 @@ flightKeys.init();
 initControls();
 suitHud.init();
 wheels.init();
+settingsView.init();
+deviceScreen.init();
 tick();setInterval(tick,1000);
 setSource('Demo');
 send('startup');
+if(remote){$('fill').classList.toggle('can',!!document.fullscreenEnabled);remote.start()}

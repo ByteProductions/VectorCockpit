@@ -86,11 +86,21 @@ function sampleMotion(v,now){
   motion.sample=now;
 }
 // Two-sided key light. The hand-built mirrored panels have mixed winding.
-const hullLight=['#071c29','#0b3147','#12516a','#22728a'].map(hex=>{
-  const rgb=hex.slice(1).match(/../g).map(n=>parseInt(n,16));
-  return Array.from({length:16},(_,i)=>'rgb('+rgb.map((n,j)=>
-    Math.round(n*(.65+i*.06)+[29,59,69][j]*(i/15)**5)).join(',')+')');
-});
+let hullLight,hullTint;
+const channels=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16));
+// A brand color replaces the hue of the hull and keeps how light or dark each panel is.
+function lightHull(tint){
+  const bright=([r,g,b])=>.3*r+.59*g+.11*b,ink=tint&&channels(tint);
+  const recolor=rgb=>ink?ink.map(n=>n*bright(rgb)/bright(ink)):rgb;
+  const shine=recolor([29,59,69]);
+  hullTint=tint||'';
+  hullLight=['#071c29','#0b3147','#12516a','#22728a'].map(hex=>{
+    const rgb=recolor(channels(hex));
+    return Array.from({length:16},(_,i)=>'rgb('+rgb.map((n,j)=>
+      Math.min(255,Math.round(n*(.65+i*.06)+shine[j]*(i/15)**5))).join(',')+')');
+  });
+}
+lightHull();
 const burntLight=['#2a0d12','#5e1a20','#96302c','#c4513a'].map(hex=>{
   const rgb=hex.slice(1).match(/../g).map(n=>parseInt(n,16));
   return Array.from({length:16},(_,i)=>'rgb('+rgb.map(n=>Math.round(n*(.65+i*.06))).join(',')+')');

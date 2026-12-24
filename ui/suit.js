@@ -122,7 +122,7 @@ const suitHud=(()=>{
      flights:'Recent local ship events. Fuel estimates use unspecified game units.',
      injuries:'Injury notifications. Treatment may have changed your condition.'
    })[book]:log.status;
-   $('journalRows').innerHTML=rows.length?rows.map(e=>pair(e.label+' · '+clockText(e.time),book==='injuries'?e.value:logName(e.value))).join(''):empty('No matching entries');
+   $('journalRows').innerHTML=rows.length?rows.map(e=>pair(e.label+' · '+clockText(e.time),book==='injuries'?e.value:['Route selected','Quantum arrival'].includes(e.label)?placeName(e.value)||'Unnamed point':logName(e.value))).join(''):empty('No matching entries');
  }
  function init(){
    $('grid').addEventListener('click',e=>{

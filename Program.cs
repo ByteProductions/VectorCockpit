@@ -18,6 +18,8 @@ public sealed class Cockpit : Window
     bool locked = true;
     Rect previous;
     readonly PanelLayout layout;
+    readonly DeviceScreen? devices;
+    bool pairing;
     PanelPosition? normal;
     bool restored, voiceFailed;
     dynamic? speaker;
@@ -57,6 +59,10 @@ public sealed class Cockpit : Window
         var directory=testProfile ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EdgeSystems");
         saved = new SavedLink(directory);
         layout=main?.layout??new PanelLayout(directory);
+        if(main==null){
+            devices=new DeviceScreen(directory,Path.Combine(AppContext.BaseDirectory,"ui"),testProfile==null?null:System.Net.IPAddress.Loopback,testProfile==null?DeviceScreen.DefaultPort:0);
+            devices.Changed+=()=>Dispatcher.BeginInvoke(ShowDevices);
+        }
         Title = "Vector Cockpit   /   Demo";
         ShowActivated = false;
         Width = Math.Min(1740, SystemParameters.WorkArea.Width * .92);
@@ -125,19 +131,26 @@ public sealed class Cockpit : Window
             ready=false;
             if(tab!=null)main?.panels.Remove(tab);
             foreach(var child in panels.Values.ToArray())child.Close();
-            session?.Dispose(); session = null; view.Dispose();
+            session?.Dispose(); session = null; devices?.Dispose(); view.Dispose();
         };
     }
 
     void Notice(string info)=>view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new {type="notice",info}));
 
+    void ShowDevices()
+    {
+        if(!ready||devices==null)return;
+        if(pairing)devices.ShowCode(true);
+        view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(devices.Status()));
+    }
+
     void Speak(string cue)
     {
         if(testProfile!=null||voiceFailed)return;
         string? text=cue switch {
-            "incoming"=>"Incoming missile", "missile"=>"Missile warning", "hull"=>"Hull critical",
+            "incoming"=>"Incoming missile", "missile"=>"Missile lock", "hull"=>"Hull critical",
             "hit"=>"Projectile hit", "proximity"=>"Proximity",
-            "terrain"=>"Pull up", "shields"=>"Shields down", "oxygen"=>"Oxygen low", "jump"=>"Quantum jump cut short", "stop"=>"", _=>null
+            "terrain"=>"Terrain", "pullup"=>"Pull up", "shields"=>"Shields down", "oxygen"=>"Oxygen low", "jump"=>"Quantum jump cut short", "stop"=>"", _=>null
         };
         if(text==null||speaker==null&&text.Length==0)return;
         try {
@@ -205,8 +218,9 @@ public sealed class Cockpit : Window
         panel.SizeChanged+=(_,_)=>panel.TrackPosition();
     }
 
-    void Share(string json)
+    void Share(string json,int connection)
     {
+        devices?.Publish(json,connection);
         if(ready)view.CoreWebView2.PostWebMessageAsJson(json);
         foreach(var child in panels.Values)
             if(child.ready)child.view.CoreWebView2.PostWebMessageAsJson(json);
@@ -228,6 +242,7 @@ public sealed class Cockpit : Window
         generation=connection;
         Title="Vector Cockpit   /   "+mode;
         foreach(var child in panels.Values)child.SyncPanel();
+        devices?.Source(mode,connection);
     }
 
     // WebView2CompositionControl calls Focus() before forwarding touch and
@@ -317,6 +332,14 @@ public sealed class Cockpit : Window
                     if(layout.WasOpen(id))PopOut(id,item.GetProperty("label").GetString()??"");
                 }
                 break;
+            case "devices" when devices != null:
+                var wanted=m.GetProperty("action").GetString();
+                if(wanted is "open" or "closed")pairing=wanted=="open";
+                if(wanted=="closed")devices.ShowCode(false);
+                else if(wanted is "on" or "off")devices.Turn(wanted=="on");
+                else if(wanted=="remove")devices.Remove(m.GetProperty("id").GetString()??"");
+                ShowDevices();
+                break;
             case "voice":
                 var cue=m.GetProperty("cue").GetString()??"";
                 if(cue=="stop"||source=="Live"&&m.GetProperty("connection").GetInt32()==generation)Speak(cue);
@@ -351,7 +374,7 @@ public sealed class Cockpit : Window
                 session = null;
                 var connection = m.GetProperty("connection").GetInt32();
                 ChangeSource("Connecting",connection);
-                void Send(object payload) => Share(JsonSerializer.Serialize(new { connection, payload }));
+                void Send(object payload) => Share(JsonSerializer.Serialize(new { connection, payload }),connection);
                 bool reuse = m.GetProperty("reuse").GetBoolean();
                 bool remember = !reuse && m.GetProperty("remember").GetBoolean();
                 bool restore = reuse && m.TryGetProperty("restore",out var auto) && auto.GetBoolean();

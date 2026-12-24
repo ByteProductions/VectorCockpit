@@ -1,7 +1,7 @@
 <h1 align="center"><img src="docs/vector-cockpit.svg" width="100%" alt="Vector Cockpit — Star Citizen telemetry and touch controls by ByteProductions"></h1>
 
 <p align="center">
-  <strong>New in v1.2.0 — Quantum speed and jump status, a ship wheel and clearer warning colors.</strong><br>
+  <strong>New in v1.3.0 — See your dash on a phone or tablet, ship brand colors and one tidy Settings window.</strong><br>
   We’re still adding features and refining the dashboard. <a href="https://github.com/ByteProductions/VectorCockpit/issues">Tell us what you’d like to see next.</a>
 </p>
 
@@ -21,6 +21,7 @@
   <a href="#flight">Flight</a> &nbsp; · &nbsp;
   <a href="#ground">Ground</a> &nbsp; · &nbsp;
   <a href="#instruments">MFDs</a> &nbsp; · &nbsp;
+  <a href="#phone-and-tablet">Phone</a> &nbsp; · &nbsp;
   <a href="#on-foot">On Foot</a> &nbsp; · &nbsp;
   <a href="#mining-and-blueprints">Mining</a> &nbsp; · &nbsp;
   <a href="GUIDE.md">User guide</a>
@@ -48,7 +49,8 @@ Vector Cockpit uses the official Star Citizen SDK to bring live readings to your
 
 ### Flight
 
-- **In flight** — Watch each shield face around your ship's schematic. Turn on spoken alerts for incoming missiles, low hull and proximity warnings.
+- **In flight** — Watch each shield face around your ship's schematic. Turn on spoken alerts for incoming missiles, low hull and proximity warnings. **Terrain** and **Pull up** warn you when you are dropping toward the ground too fast.
+- **Your ship's colors** — Ship screens take a color from the maker of the ship you are in. Pick your own color for each brand or [turn it off](GUIDE.md#make-it-yours).
 - **On approach** — Call ATC, toggle VTOL and lower the gear when those commands are available. Open **Landing** to see radar height and descent rate together.
 - **Before a jump** — See the target, spool and calibration as the drive aligns. Two rings around the ship fill as it gets ready.
 - **After touchdown** — Tap **Service** to check repair, restock and fuel needs. Confirm ammunition and missile counts in game.
@@ -80,6 +82,12 @@ Choose four displays from **19 instruments**. Keep **Power management** open on 
 
 The power bars above show Demo values. In a live session you can see which systems are on and request [power priority changes](GUIDE.md#mfd-power-management). Check the in-game MFD for exact allocation.
 
+### Phone and tablet
+
+![Flight, On Foot and Mining on a phone with simulated readings](docs/vector-phone.png)
+
+Show the dash on your own phone, tablet or second PC at home. Open **Settings → Phone or tablet**, scan the code and tap **Connect this device**. It is display only and off until you switch it on. You can also [add it to the home screen](GUIDE.md#phone-tablet-or-second-pc).
+
 ### On Foot
 
 ![Suit display with low oxygen in yellow, an unsafe atmosphere in red and a logged arm injury](docs/vector-on-foot.png)
@@ -94,7 +102,7 @@ The optional [local log reader](GUIDE.md#on-foot-and-local-history) adds recent 
 
 In this example, the rock needs **131%** of the Helix I's available power. Adding a Sabir gadget brings the estimate down to **96%** but increases instability by **15%**. Enter the rock's mass and resistance to compare your own setup.
 
-1. **Pick a recipe.** Open **Blueprints → Catalog → Update database**, choose a recipe and tap **Review & track**. Save it to add missing materials to your mining targets.
+1. **Pick a recipe.** Open **Blueprints**, tap **↗** then **Update database**. Choose a recipe and tap **Review & track**. Save it to add missing materials to your shopping list and mining targets.
 2. **Compare equipment.** Check possible ores by radar signature and compare [mining heads and gadgets](GUIDE.md#mining-equipment). Scan values are entered manually.
 3. **Track the order.** Enter the refinery time and costs. A **Refinery ready** badge appears across your open windows when the timer expires. After collection, mark the material gathered in [History](GUIDE.md#refinery-manager).
 
@@ -104,7 +112,7 @@ In this example, the rock needs **131%** of the Helix I's available power. Addin
 
 Ship diagrams and mining calculations are approximate. Available data and commands vary by ship, seat and game patch. In the Windows app, open **Actions → Inspect game** to see what your session exposes.
 
-**Privacy.** Game data and settings stay on your PC. Vector Cockpit never captures the game screen. Optional blueprint downloads and mission lookups contact Star Citizen Wiki. A launch check asks GitHub for the latest version, and you can turn it off. [See what gets saved](GUIDE.md#privacy-and-support).
+**Privacy.** Game data and settings stay on your PC, unless you turn on **Phone or tablet**. That sends readings straight to the devices you connect on your home network, never through the internet. Vector Cockpit never captures the game screen. Optional blueprint downloads and mission lookups contact Star Citizen Wiki. A launch check asks GitHub for the latest version, and you can turn it off. [See what gets saved](GUIDE.md#privacy-and-support).
 
 **License.** Original work uses [Zero-Clause BSD](LICENSE). The [CIG SDK terms](sdk/LICENSE) and [notice](sdk/NOTICE) apply separately. Star Citizen integrations must remain free and noncommercial unless RSI gives written permission. Neither RSI nor Cloud Imperium Games endorses or supports Vector Cockpit.
 

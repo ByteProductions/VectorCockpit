@@ -26,7 +26,7 @@ article:after{border:0;background:var(--a);height:2px;width:2.5rem;top:0;left:0}
 .track{height:min(.45rem,6cqh);background:#233e50;mask:repeating-linear-gradient(90deg,#000 0 .69rem,transparent .69rem .85rem)}
 .pair{font-size:min(.94rem,7cqw,16cqh)}
 .bars .pair{font-size:min(.9rem,7cqw,16cqh)}
-.scope{background:radial-gradient(ellipse,#1968864d,transparent 70%)}
+.scope{background:radial-gradient(ellipse,color-mix(in srgb,var(--halo,#196886) 30%,transparent),transparent 70%)}
 button.interactive,.mfd>button,.workbench button{background:color-mix(in srgb,var(--a) 11%,var(--bg));border:var(--stroke);color:var(--ink)}
 button.interactive b,.mfd>button,.workbench button{color:var(--a)}
 .interactive:after{border:0;border-radius:0;width:.27rem;height:.27rem;top:.2rem;right:.2rem;background:var(--a)}
@@ -78,7 +78,6 @@ body.singleMfd{padding:0 .65rem;gap:.45rem;grid-template-rows:calc(3.3rem/var(--
 .switchLamp:after{position:absolute;content:'';width:.71em;height:.71em;top:.1em;left:.15em;border-radius:50%;background:var(--muted)}
 .switchLamp.lit{background:color-mix(in srgb,var(--a) 36%,var(--bg))}
 .switchLamp.lit:after{left:.91em;background:var(--a);box-shadow:0 0 .5em #50caff55}
-#powerFallback summary{color:var(--a);cursor:pointer;padding:.45rem 0}
 .powerTitle{font-size:min(.87rem,3.35cqw,5cqh);white-space:nowrap}
 .powerTitle small{font:min(.78rem,3.1cqw,4cqh) Consolas;letter-spacing:0}
 .powerBank{display:grid;flex:1;min-height:0;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:16% 1fr 31%;gap:min(.28rem,1.1cqh);margin:.28rem 0;text-transform:uppercase}
@@ -162,8 +161,8 @@ footer{letter-spacing:.09em}
 .vectorFlight article:after,.vectorFlight article:before{display:none}
 .vectorFlight button{pointer-events:auto}
 .vectorFlight .vehicle{inset:0}
-.vectorFlight .vScope{position:absolute;left:28%;width:41%;height:69%;top:0;background:radial-gradient(ellipse,#19688635,transparent 70%)}
-.vScope:before{content:"";position:absolute;inset:0;background:radial-gradient(#8adff448 1px,transparent 1.3px);background-size:1.15rem 1.15rem;mask:radial-gradient(ellipse,#000,transparent 80%)}
+.vectorFlight .vScope{position:absolute;left:28%;width:41%;height:69%;top:0;background:radial-gradient(ellipse,color-mix(in srgb,var(--halo,#196886) 21%,transparent),transparent 70%)}
+.vScope:before{content:"";position:absolute;inset:0;background:radial-gradient(color-mix(in srgb,var(--a) 28%,transparent) 1px,transparent 1.3px);background-size:1.15rem 1.15rem;mask:radial-gradient(ellipse,#000,transparent 80%)}
 .vScope .scope,.vScope .marks{position:absolute;height:92%;width:100%;top:0;filter:none;background:none}
 .vScope .marks{color:var(--a);opacity:.43}
 .vScope .sector{position:absolute;left:4%;top:11%;color:var(--muted);letter-spacing:.13em;font-size:.79rem;min-width:17%}
@@ -371,7 +370,7 @@ body.groupMfd{padding:0 .8rem;gap:.45rem;grid-template-rows:calc(3.3rem/var(--te
 .ready .driveLine strong,.arrived .driveLine strong,.routeLine.ready .pair b{color:var(--ok)}
 .driveLevels{display:flex;gap:.9rem;font-size:.92em}
 .driveLevels .spool,.driveLevels .spool b{color:#9aabff!important}
-.driveLevels .aim,.driveLevels .aim b{color:var(--a)!important}
+.driveLevels .aim,.driveLevels .aim b{color:var(--aim,var(--a))!important}
 .routeLine.wait{border-color:var(--muted);background:none}
 .routeLine.wait .pair span{color:var(--ink)}
 /* The ship name goes before its maker when the header is crowded. */

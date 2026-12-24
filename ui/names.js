@@ -279,9 +279,39 @@ function logName(text){
   const kept=(maker?words.slice(1):words).join(' ').replace(/(?: \d{2})+$/,'');
   return maker?(maker+' '+plainWords(kept)).trim():kept;
 }
+// Quantum points use map codes. Only codes with a clear meaning get a name; the rest stay unnamed.
+const starNames={stan:'Stanton',stanton:'Stanton',pyro:'Pyro',nyx:'Nyx',castra:'Castra'};
+function placeName(text){
+  const t=String(text??'').trim().replace(/^LOC /i,'').replace(/ LOC$/i,'');
+  let m=/^OOC [A-Za-z]+ \d[a-z]? (.+)$/i.exec(t);
+  if(m)return plainWords(m[1]);
+  if(m=/^RR S([1-4]) L([1-5])$/i.exec(t))return ['HUR','CRU','ARC','MIC'][m[1]-1]+'-L'+m[2];
+  if(m=/^rs ext pyro(\d) (?:l(\d)|leo)$/i.exec(t))return 'Pyro '+m[1]+(m[2]?' L'+m[2]:' orbit');
+  if((m=/^rs ext ([a-z]+)-([a-z]+) jp\d$/i.exec(t))&&[m[1],m[2]].every(s=>Object.hasOwn(starNames,s.toLowerCase())))
+    return starNames[m[1].toLowerCase()]+' to '+starNames[m[2].toLowerCase()]+' gateway';
+  if(/^levski\b/i.test(t))return 'Levski';
+  if(/^New ?Babbage$/i.test(t))return 'New Babbage';
+  if(/^PartyMemberMarker/i.test(t))return 'Party member';
+  if(/^MISSION QT/i.test(t))return 'Mission marker';
+  return '';
+}
+// A turret or crew seat needs only its position. The ship is already named beside it.
+const seatPlaces=['top','upper','bottom','lower','front','nose','rear','left','right'];
+function crewSeat(id){
+  const words=plainWords(id).toLowerCase().split(' ').slice(1).filter(w=>!/^(scitem|seat|s\d{1,2}|\d{2,})$/.test(w)).map(w=>w==='back'?'rear':w);
+  const at=words.findIndex(w=>/^(turret|copilot|pilot|gunner)$/.test(w));
+  if(at<0)return '';
+  const kind=words[at],places=seatPlaces.filter(w=>words.includes(w));
+  // Words after the turret can tell two turrets apart, so an unknown one stays. Words before it are the ship.
+  const extra=words.filter((w,i)=>w==='remote'||i>at&&w!=='manned'&&w!=='side'&&w!==kind&&!places.includes(w));
+  const name=[...places,...(!places.length&&words.includes('side')?['side']:[]),...extra,kind].join(' ');
+  return name[0].toUpperCase()+name.slice(1)+(kind==='turret'?'':' seat');
+}
 function seatName(raw){
   const id=withoutId(raw);
   if(!id.includes('_'))return id;
+  const crew=crewSeat(id);
+  if(crew)return crew;
   const after=/_Seat_(.+)$/i.exec(id)?.[1];
   const words=plainWords(after||id.split('_').slice(1).filter(w=>!/^(SCItem|Seat)$/i.test(w)).join('_'));
   return words?words+' seat':'';
