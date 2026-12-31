@@ -442,7 +442,7 @@ function setSource(next,info=''){
   flightHud.reset();
   service.reset();
   motion.key=null;
-  if(!pinned&&config.voice&&mode==='Live')send('voice',{cue:'stop'});
+  if(!pinned&&config.voice&&mode==='Live')voice.stop();
   if($('deckDialog').open)$('deckDialog').close();
   suitHud.reset();
   demoLevels=exampleLevels.slice();
@@ -534,7 +534,7 @@ function retrySaved(){
     const now=performance.now();
     const cue=flightHud.sample(data,now);
     service.sample(data,now);
-    if(cue&&!pinned&&config.voice===true)send('voice',{cue});
+    if(cue)voice.say(cue);
     decks.sync();
     suitHud.sample(now);sampleDoors(now);updateLockCheck();sampleMotion(data,now);followContext();refresh();
   }
@@ -554,7 +554,7 @@ function retrySaved(){
   if(m.type==='notice'){
     const text=departNotice(m.message),leaving=text!==m.message;
     notify(lockNotice(text),leaving?9000:undefined);
-    if(leaving&&!pinned&&config.voice===true)send('voice',{cue:'service'});
+    if(leaving)voice.say('service');
   }
 });
 function tick(){
@@ -594,6 +594,7 @@ deck.init();
 tapLock.init();
 contractDrawer.init();
 windowTop.init();
+voice.init();
 settingsView.init();
 deviceScreen.init();
 tick();setInterval(tick,1000);

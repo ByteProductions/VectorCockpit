@@ -61,7 +61,17 @@ window.vectorRemote=(()=>{
     if(pair?.length===2)pair.forEach((p,i)=>{p.x=1+6*i;p.w=6});
     return config;
   }
-  return {layout,stacked:()=>small.matches,
+  // Warning clips are kept in memory, so one still plays at once on a slow network.
+  const clips=new Map(),loading=new Set();
+  function loadClips(kind,cues){
+    for(const cue of cues){
+      const id=kind+'/'+cue;
+      if(clips.has(id)||loading.has(id))continue;
+      loading.add(id);
+      fetch('/voice/'+id+'.mp3').then(async r=>{if(r.ok)clips.set(id,URL.createObjectURL(await r.blob()))}).catch(()=>{}).finally(()=>loading.delete(id));
+    }
+  }
+  return {layout,loadClips,clip:(kind,cue)=>clips.get(kind+'/'+cue),stacked:()=>small.matches,
     addEventListener(_,f){hear=f},
     start(){small.addEventListener('change',()=>{arrange();render()});suggest();open();setInterval(watch,1000)}};
 })();

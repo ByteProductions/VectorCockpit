@@ -174,6 +174,18 @@ class Checks
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern IntPtr CallWindowProcW(IntPtr proc,IntPtr hwnd,int message,IntPtr wParam,IntPtr lParam);
 
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmGetWindowAttribute(IntPtr hwnd,int attribute,out int value,int size);
+    // A visible test window covers the desktop in black and takes the user's clicks.
+    static void CheckHidden(System.Windows.Application app)
+    {
+        foreach(System.Windows.Window w in app.Windows){
+            var hwnd=new System.Windows.Interop.WindowInteropHelper(w).Handle;
+            if(hwnd!=0&&(DwmGetWindowAttribute(hwnd,14,out var cloaked,4)!=0||cloaked==0))throw new Exception("Test window is visible on the desktop: "+w.Title);
+        }
+        Console.WriteLine("PASS "+app.Windows.Count+" test windows stay off the desktop");
+    }
+
     static async Task CheckFocus(Cockpit window,bool protect,string name)
     {
         var hwnd=new System.Windows.Interop.WindowInteropHelper(window).Handle;
@@ -235,6 +247,7 @@ class Checks
                 var view=(WebView2CompositionControl)window.Content;
                 for(int i=0;i<120 && view.CoreWebView2==null;i++) await Task.Delay(100);
                 if(view.CoreWebView2==null)throw new Exception("WebView2 did not initialize.");
+                CheckHidden(app);
                 await DeviceChecks.Run(profile);
                 await Run(view.CoreWebView2);
                 var protectedBytes=File.ReadAllBytes(Path.Combine(profile,"telemetry.dpapi"));
@@ -408,6 +421,7 @@ class Checks
         Console.WriteLine("PASS pop-out persistence and placement on negative displays");
         var second=new Cockpit(port,profile){ShowInTaskbar=false,Opacity=0};
         second.Show();
+        CheckHidden(app);
         for(int i=0;i<100;i++){
             var panel=app.Windows.OfType<Cockpit>().SingleOrDefault(w=>w.Title.EndsWith("   /   MFD"));
             var solo=app.Windows.OfType<Cockpit>().SingleOrDefault(w=>w.Title.EndsWith("   /   Power management"));

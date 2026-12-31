@@ -1,3 +1,4 @@
+using System.IO;
 using VectorCockpit;
 
 // Boost alerts, the gear-aware Terrain warning, the departure reminder and the Deck screen.
@@ -119,6 +120,30 @@ static class FeatureChecks
         await js("actions=[...demoCommands];data=demo;refresh(true)");
         await Tap("[data-deck-group=flight]");
         await Assert("[...document.querySelectorAll('article')].every(a=>a.scrollHeight<=a.clientHeight+1&&a.scrollWidth<=a.clientWidth+1)&&document.querySelectorAll('.deckTile').length>5&&[...document.querySelectorAll('.deckTile,.deckBar button')].every(b=>b.clientHeight>=40&&b.scrollWidth<=b.clientWidth+1)","Deck panels fit and buttons are finger sized");
+        foreach(var kind in new[]{"female","male"})
+            foreach(var cue in new[]{"incoming","missile","pullup","terrain","hull","shields","oxygen","hit","proximity","jump","boostlow","boostout","service"})
+                if(Cockpit.Phrase(cue) is not {Length:>0}||!File.Exists(Path.Combine(AppContext.BaseDirectory,"ui","voice",kind,cue+".mp3")))throw new Exception("Missing voice clip "+kind+" "+cue);
+        Console.WriteLine("PASS both voices have a clip for every spoken warning");
+        await js("window.voicePosts=[];window.voicePost=host.postMessage;host.postMessage=m=>m.type==='voice'?voicePosts.push(m):voicePost.call(host,m);config.voice=true;delete config.voiceKind;settingsView.open('set-warnings')");
+        await Assert("$('voiceKind').value==='female'&&[...$('voiceKind').options].map(o=>o.value).join()==='female,male,windows'","Warnings offers two ship voices and the Windows voice");
+        await js("voice.say('pullup')");
+        await Assert("voice.sound.src.endsWith('/voice/female/pullup.mp3')&&voice.sound.currentTime>0&&!voicePosts.length","a warning plays its clip without a tap");
+        await js("voice.say('incoming')");
+        await Assert("voice.sound.src.endsWith('/voice/female/incoming.mp3')&&voice.sound.currentTime>0&&!voicePosts.length","a newer warning replaces the one being spoken");
+        await js("$('voiceKind').value='male';$('voiceKind').onchange();voice.say('hull')");
+        await Assert("config.voiceKind==='male'&&voice.sound.src.endsWith('/voice/male/hull.mp3')&&voice.sound.currentTime>0","the chosen voice is used and saved");
+        await js("voice.stop()");
+        await Assert("voice.sound.paused&&voicePosts.at(-1).cue==='stop'","stop silences both voices");
+        await js("voicePosts.length=0;voice.say('unknown')");
+        await Assert("voicePosts.length===1&&voicePosts[0].type==='voice'&&voicePosts[0].cue==='unknown'","a clip that cannot play falls back to the Windows voice");
+        await js("voicePosts.length=0;voice.sound.removeAttribute('src');config.voiceKind='windows';voice.say('terrain')");
+        await Assert("voicePosts.length===1&&voicePosts[0].cue==='terrain'&&!voice.sound.getAttribute('src')","the Windows voice stays available");
+        await js("voicePosts.length=0;config.voiceKind='female';config.voice=false;voice.say('terrain')");
+        await Assert("!voicePosts.length&&!voice.sound.getAttribute('src')","spoken warnings stay silent when switched off");
+        await js("$('voiceTest').click()");
+        await Assert("voice.sound.src.endsWith('/voice/female/missile.mp3')&&voice.sound.currentTime>0","a sample plays before warnings are switched on");
+        await js("voice.stop();host.postMessage=voicePost;$('settings').close()");
+        await Assert("$('soundButton').hidden","the phone sound button stays off the PC");
         await js("""
             config=featureKept.config;page=config.pages.find(p=>p.id===featureKept.page);data=demo;$('toast').textContent='';
             featureKept.deck===null?localStorage.removeItem('edge-systems.deck.v1'):localStorage.setItem('edge-systems.deck.v1',featureKept.deck);

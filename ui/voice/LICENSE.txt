@@ -1,0 +1,10 @@
+Vector Cockpit voice clips
+
+The MP3 files in this folder are AI-generated speech, made with ElevenLabs on a paid plan
+for Vector Cockpit. The voices were designed from a text description and are not a
+recording or copy of a real person.
+
+These clips are NOT covered by the open source license of the Vector Cockpit code.
+They are included for use with Vector Cockpit only. Do not extract, resell or reuse them
+separately. If you publish your own version of the app, replace them with your own clips
+or remove this folder. The app then uses the Windows voice.

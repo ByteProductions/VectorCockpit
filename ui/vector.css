@@ -381,6 +381,10 @@ time{white-space:nowrap}
 .vRoute.cut,.routeLine.cut{border-color:#ff6a75}
 .cut .driveLine b,.cut .driveLine .ic,.cut .driveLine strong,.routeLine.cut .pair :is(span,b){color:#ff6a75}
 /* Header tools */
+#soundButton[aria-pressed=true]{color:var(--a);border-color:var(--a)}
+#soundButton.waiting{color:var(--warn);border-color:var(--warn)}
+#soundButton[aria-pressed=false]:not(.waiting) .waves{display:none}
+#voiceRow{align-items:end;justify-content:flex-start}
 #drawerButton,#onTop{width:2.55rem;padding:0}
 #drawerButton[aria-expanded=true],#onTop[aria-pressed=true]{color:var(--a);border-color:var(--a);background:color-mix(in srgb,var(--a) 16%,var(--bg))}
 #onTop[aria-pressed=true] path{fill:currentColor}
@@ -395,4 +399,4 @@ time{white-space:nowrap}
 #contractDrawer .title button{margin-left:auto;height:2.3rem}
 #drawerBody{flex:1;min-height:0;display:flex;flex-direction:column;gap:.35rem}
 /* Small phones have a Contracts tab and little header room. */
-@media(max-width:559px){.stacked #drawerButton{display:none}}
+@media(max-width:559px){.stacked #drawerButton,.stacked #soundButton span{display:none}.stacked #soundButton{width:2.55rem;padding:0}}

@@ -33,6 +33,7 @@ const settingsView=(()=>{
   }
   function fill(){
     $('serviceFuel').value=config.serviceFuel??25;
+    $('voiceKind').value=voice.kind();
     $('textSize').value=textScale();
     $('clockStyle').value=halfDay()?'12':'24';
     for(const k of ['voice','restoreWindows'])$(k).checked=config[k]===true;
@@ -86,9 +87,10 @@ const settingsView=(()=>{
     };
     for(const k of ['voice','restoreWindows','largeAlerts','lowAltitude','boostAlerts','updates'])$(k).onchange=()=>{
       config[k]=$(k).checked;
-      if(k==='voice'&&!config.voice)send('voice',{cue:'stop'});
       save();tick();
+      if(k==='voice')voice.changed();
     };
+    $('voiceKind').onchange=()=>{voice.stop();config.voiceKind=$('voiceKind').value;save();voice.changed()};
     $('serviceFuel').onchange=()=>{config.serviceFuel=Number($('serviceFuel').value);save();tick()};
     $('textSize').onchange=()=>{config.textSize=Number($('textSize').value);save()};
     $('clockStyle').onchange=()=>{config.clock=$('clockStyle').value;save();tick()};

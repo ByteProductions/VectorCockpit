@@ -81,6 +81,9 @@ public sealed class Cockpit : Window
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             var source = HwndSource.FromHwnd(hwnd);
+            // Checks run on the user's own desktop. A cloaked window is not drawn and cannot be clicked.
+            int cloak = 1;
+            if (testProfile != null) DwmSetWindowAttribute(hwnd, 13, ref cloak, sizeof(int));
             source.AddHook(PreventActivation);
             source.AddHook(TouchInput.Handle);
             SetTapProtection(true);
@@ -92,9 +95,12 @@ public sealed class Cockpit : Window
             try
             {
                 var profile = testProfile ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EdgeSystems", "Browser");
-                var env = await CoreWebView2Environment.CreateAsync(userDataFolder: profile);
+                // Warnings must sound without a click on the page first.
+                var env = await CoreWebView2Environment.CreateAsync(userDataFolder: profile,
+                    options: new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
                 await view.EnsureCoreWebView2Async(env);
                 var web = view.CoreWebView2;
+                web.IsMuted = testProfile != null;
                 web.Settings.IsPasswordAutosaveEnabled = false;
                 web.Settings.IsGeneralAutofillEnabled = false;
                 web.Settings.AreDefaultContextMenusEnabled = false;
@@ -318,6 +324,8 @@ public sealed class Cockpit : Window
         SetTapProtection(locked);
     }
 
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
     [DllImport("user32.dll")]
     static extern int GetWindowLongW(IntPtr hwnd, int index);
     [DllImport("user32.dll")]
@@ -369,7 +377,8 @@ public sealed class Cockpit : Window
                 break;
             case "voice":
                 var cue=m.GetProperty("cue").GetString()??"";
-                if(cue=="stop"||source=="Live"&&m.GetProperty("connection").GetInt32()==generation)Speak(cue);
+                var sample=m.TryGetProperty("sample",out var s) && s.ValueKind==JsonValueKind.True;
+                if(cue=="stop"||sample||source=="Live"&&m.GetProperty("connection").GetInt32()==generation)Speak(cue);
                 break;
             case "forget":
                 try { saved.Forget(); saved.SetButtons(false); LinkStatus("Saved link forgotten."); }

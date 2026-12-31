@@ -1,6 +1,6 @@
 /* Phone, tablet and second PC. Desktop-only and command controls are left out. */
 .remote :is(#commands,#edit,#controlProfile,#journalButton,#refineryReady,.suitKeys,[data-setup-power]){display:none!important}
-.remote #settings :is(label:has(#voice),label:has(#name)){display:none!important}
+.remote #settings :is(label:has(#name)){display:none!important}
 .remote #connect{pointer-events:none}
 .remote #fill:not(.can){display:none}
 .remote body{padding-left:max(.9rem,env(safe-area-inset-left));padding-right:max(.9rem,env(safe-area-inset-right));padding-bottom:env(safe-area-inset-bottom);-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}

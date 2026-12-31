@@ -118,7 +118,7 @@ Ship diagrams and mining calculations are approximate. Available data and comman
 
 **Privacy.** Game data and settings stay on your PC, unless you turn on **Phone or tablet**. That sends readings straight to the devices you connect on your home network, never through the internet. Vector Cockpit never captures the game screen. Optional blueprint downloads and mission lookups contact Star Citizen Wiki. A launch check asks GitHub for the latest version, and you can turn it off. [See what gets saved](GUIDE.md#privacy-and-support).
 
-**License.** Original work uses [Zero-Clause BSD](LICENSE). The [CIG SDK terms](sdk/LICENSE) and [notice](sdk/NOTICE) apply separately. Star Citizen integrations must remain free and noncommercial unless RSI gives written permission. Neither RSI nor Cloud Imperium Games endorses or supports Vector Cockpit.
+**License.** Original work uses [Zero-Clause BSD](LICENSE). The [CIG SDK terms](sdk/LICENSE) and [notice](sdk/NOTICE) apply separately. The [voice clips](ui/voice/LICENSE.txt) are AI-generated with ElevenLabs and are not covered by the open source license. Star Citizen integrations must remain free and noncommercial unless RSI gives written permission. Neither RSI nor Cloud Imperium Games endorses or supports Vector Cockpit.
 
 [Controls and limitations](CONTROL-AUDIT.md) · [Build from source](GUIDE.md#build-from-source) · [Get help](https://github.com/ByteProductions/VectorCockpit/issues) · [Report a security issue privately](https://github.com/ByteProductions/VectorCockpit/security/advisories/new)
 

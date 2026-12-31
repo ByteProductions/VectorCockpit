@@ -329,6 +329,16 @@ internal sealed class DeviceScreen : IDisposable
             await Reply(stream, "200 OK", "text/html; charset=utf-8", Encoding.UTF8.GetBytes(page), limit.Token);
             return;
         }
+        if (request.Path.StartsWith("/voice/", StringComparison.Ordinal))
+        {
+            // The same rule as below: only a clip already in one of the two voice folders matches.
+            var clip = new[] { "female", "male" }.Select(kind => Path.Combine(ui, "voice", kind)).Where(Directory.Exists)
+                .SelectMany(folder => Directory.EnumerateFiles(folder, "*.mp3"))
+                .FirstOrDefault(f => $"/voice/{Path.GetFileName(Path.GetDirectoryName(f))}/{Path.GetFileName(f)}" == request.Path);
+            if (clip == null) { await Plain("404 Not Found"); return; }
+            await Reply(stream, "200 OK", "audio/mpeg", await File.ReadAllBytesAsync(clip, limit.Token).ConfigureAwait(false), limit.Token);
+            return;
+        }
         // Only names already in the ui folder match, so a path cannot leave it.
         var file = Directory.EnumerateFiles(ui).FirstOrDefault(f => "/" + Path.GetFileName(f) == request.Path);
         var type = Path.GetExtension(file) switch { ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8", _ => null };
@@ -354,6 +364,7 @@ internal sealed class DeviceScreen : IDisposable
         int from = html.IndexOf("connect-src ", StringComparison.Ordinal), to = html.IndexOf("; base-uri", StringComparison.Ordinal);
         if (from < 0 || to < from || !html.Contains(script)) throw new IOException("The page does not match this version.");
         return (html[..from] + "connect-src 'self'; manifest-src 'self'" + html[to..])
+            .Replace("media-src 'self'", "media-src blob:")
             .Replace(script, HomeScreen + "<link rel=\"manifest\" href=\"/app.webmanifest\">\n<link rel=\"stylesheet\" href=\"remote.css\">\n<script defer src=\"remote.js\"></script>\n" + script)
             .Replace("content=\"width=device-width,initial-scale=1\"", "content=\"width=device-width,initial-scale=1,viewport-fit=cover\"");
     }

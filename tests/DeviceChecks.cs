@@ -85,6 +85,11 @@ internal static class DeviceChecks
         screen.ShowCode(false);
         Verify(await Get("/cockpit.js",cookie)==HttpStatusCode.OK&&await Get("/../GUIDE.md",cookie)!=HttpStatusCode.OK&&await Get("/%2e%2e/GUIDE.md",cookie)==HttpStatusCode.NotFound&&
             await Get("/index.html",cookie)==HttpStatusCode.NotFound&&await Get("/telemetry.dpapi",cookie)==HttpStatusCode.NotFound,"serves only its own page files");
+        using(var clip=await web.SendAsync(Ask(HttpMethod.Get,url+"/voice/female/pullup.mp3",cookie)))
+            Verify(clip.StatusCode==HttpStatusCode.OK&&clip.Content.Headers.ContentType?.MediaType=="audio/mpeg"&&(await clip.Content.ReadAsByteArrayAsync()).Length>4000,"sends voice clips to a connected device");
+        Verify(await Get("/voice/male/pullup.mp3")==HttpStatusCode.Unauthorized&&await Get("/voice/other/pullup.mp3",cookie)==HttpStatusCode.NotFound&&
+            (await Raw(screen.Address!,$"GET /voice/female/../../index.html HTTP/1.1\r\nHost: {screen.Address}\r\nCookie: {cookie}\r\n\r\n")).Contains("404")&&await Get("/voice/LICENSE.txt",cookie)==HttpStatusCode.NotFound,"keeps voice clips from strangers and serves nothing else beside them");
+        Verify(page.Contains("media-src blob:")&&!page.Contains("media-src 'self'"),"lets a device play only clips it has loaded");
         var own=screen.Address!;
         Verify((await Raw(own,$"GET /../GUIDE.md HTTP/1.1\r\nHost: {own}\r\nCookie: {cookie}\r\n\r\n")).Contains("404")&&
             (await Raw(own,$"GET / HTTP/1.1\r\nHost: evil.test\r\nCookie: {cookie}\r\n\r\n")).Contains("421")&&
