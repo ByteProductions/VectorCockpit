@@ -1,6 +1,6 @@
-/* Phone, tablet and second PC. Desktop-only and command controls are left out. */
-.remote :is(#commands,#edit,#controlProfile,#journalButton,#refineryReady,.suitKeys,[data-setup-power]){display:none!important}
-.remote #settings :is(label:has(#name)){display:none!important}
+/* Phone, tablet and second PC. Desktop-only tools are left out. */
+.remote :is(#edit,#controlProfile,#journalButton,#refineryReady,#inspect,#enable,[data-setup-power]){display:none!important}
+.remote #settings :is(label:has(#voice),#voiceRow,label:has(#name)){display:none!important}
 .remote #connect{pointer-events:none}
 .remote #fill:not(.can){display:none}
 .remote body{padding-left:max(.9rem,env(safe-area-inset-left));padding-right:max(.9rem,env(safe-area-inset-right));padding-bottom:env(safe-area-inset-bottom);-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
@@ -26,6 +26,13 @@
 .stacked #grid article:is(.scan,.fracture){min-height:31rem}
 .stacked #grid article:is(.vehicle,.personal){grid-column:span var(--whole)!important;min-height:31rem}
 .stacked #grid article.systems{min-height:15.9rem}
+/* The ship's switches come straight after the ship, so Lights and Gear need no scrolling. */
+.stacked [data-screen=flight] #grid .vehicle{order:-2}
+.stacked [data-screen=flight] #grid .flight{order:-1;grid-column:span var(--whole)!important;min-height:12rem}
+.stacked #grid article:is(.deck,.favorites){grid-column:span var(--whole)!important;min-height:12rem}
+.stacked #grid article.deck{min-height:34rem}
+.stacked #commandList{grid-template-columns:repeat(var(--columns),minmax(0,1fr))}
+.stacked #flightKeys{display:none!important}
 .stacked #grid .read b{flex-shrink:0;overflow:visible;font-size:min(2.2rem/var(--text,1),19cqw,42cqh)}
 .stacked #grid .read.large b{font-size:min(4.2rem/var(--text,1),17cqw,43cqh)}
 .stacked #grid .dial{height:min(9rem,42cqh);align-self:center}
@@ -36,7 +43,7 @@
 .stacked #settingsHint{display:none}
 .stacked #settingsNav{grid-row:2;flex-direction:row;width:100%;max-width:none;border:0;padding:0;margin-bottom:1rem}
 .stacked #settingsNav button{flex:1 1 50%;max-width:none;height:2.9rem;text-align:center}
-@media(max-width:559px){.stacked .fields{grid-template-columns:minmax(0,1fr)}.stacked #craftTitle .tag{display:none}}
+@media(max-width:559px){.stacked .fields{grid-template-columns:minmax(0,1fr)}.stacked #craftTitle{display:none}.stacked header{justify-content:space-between;gap:.3rem .15rem}.stacked header button{padding:0 .3rem;font-size:.74rem;letter-spacing:.02em}}
 @media(min-width:560px){.stacked{--columns:4;--whole:4;font-size:calc(var(--text,1)*clamp(12px,1.75vw,24px))}}
 /* On a phone held sideways the ship or suit stands beside the readings. */
 @media(min-width:480px) and (max-height:430px){

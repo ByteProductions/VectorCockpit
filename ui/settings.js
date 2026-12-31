@@ -88,9 +88,9 @@ const settingsView=(()=>{
     for(const k of ['voice','restoreWindows','largeAlerts','lowAltitude','boostAlerts','updates'])$(k).onchange=()=>{
       config[k]=$(k).checked;
       save();tick();
-      if(k==='voice')voice.changed();
+      if(k==='voice'&&!config.voice)voice.stop();
     };
-    $('voiceKind').onchange=()=>{voice.stop();config.voiceKind=$('voiceKind').value;save();voice.changed()};
+    $('voiceKind').onchange=()=>{voice.stop();config.voiceKind=$('voiceKind').value;save()};
     $('serviceFuel').onchange=()=>{config.serviceFuel=Number($('serviceFuel').value);save();tick()};
     $('textSize').onchange=()=>{config.textSize=Number($('textSize').value);save()};
     $('clockStyle').onchange=()=>{config.clock=$('clockStyle').value;save();tick()};

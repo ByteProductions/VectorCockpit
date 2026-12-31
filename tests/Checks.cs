@@ -1053,7 +1053,7 @@ class Checks
         await Assert("!$('gestures').open && $('toast').textContent.includes('Simulated')","emote demo only");
         await Js("$('toast').textContent='';selectPage(config.pages[0])");
         await Tap(".vScope .shipTap");
-        await Assert("$('shipWheel').open&&document.querySelectorAll('#shipWheel [data-group]').length===9&&document.querySelectorAll('#shipWheel [data-wheel]').length===7","ship wheel opens on Flight");
+        await Assert("$('shipWheel').open&&document.querySelectorAll('#shipWheel [data-group]').length===9&&document.querySelectorAll('#shipWheel [data-wheel]').length===8&&document.querySelector('#shipWheel [data-wheel]').dataset.wheel==='lights'","ship wheel opens on Flight");
         await Assert("""
             (()=>{
               const saved=actions,all=[];
@@ -1935,8 +1935,9 @@ class Checks
         await Tap("#shipWheel [data-group=landing]");
         await Assert("$('shipWheel').open&&document.querySelector('#shipWheel [data-group=landing]').getAttribute('aria-pressed')==='true'&&!document.querySelector('#shipWheel [data-group=emergency]')&&!document.querySelector('[data-wheel=v_toggle_docking_request]')","connected ship wheel shows only listed actions");
         if(Game.Taps!=beforeWheel)throw new Exception("Opening the wheel or a group sent an action");
-        await Toggle("[data-wheel=lights]","v_lights");
         await Toggle("[data-wheel=atc]","v_atc_request");
+        await Tap("#shipWheel [data-group=flight]");
+        await Toggle("[data-wheel=lights]","v_lights");
         await Tap("#shipWheel [data-close]");
         await Assert("!$('shipWheel').open&&!$('wheelButton')","ship wheel closes and needs no header button");
         await Tap("#tapLock");
@@ -2140,6 +2141,19 @@ class Checks
             var frame=await DeviceChecks.Hear(feed,"\"type\":\"frame\"");
             DeviceChecks.Verify(frame?.Contains("Crusader C1 Spirit")==true&&!frame.Contains(Game.Pass)&&!frame.Contains("TestPilot"),"gets live readings without the passphrase or player name");
             await Assert("$('deviceList').textContent.includes('iPhone · Connected')","connected phone is listed");
+            async Task<System.Net.HttpStatusCode> Press(string name){
+                using var press=DeviceChecks.Ask(System.Net.Http.HttpMethod.Post,url+"/tap",cookie,origin:url);
+                press.Content=new System.Net.Http.StringContent(JsonSerializer.Serialize(new{connection=int.Parse(await Js("connection")),name,hold=0,suit=false}),System.Text.Encoding.UTF8,"application/json");
+                using var done=await phone.SendAsync(press);return done.StatusCode;
+            }
+            await Js("$('toast').textContent=''");
+            DeviceChecks.Verify(await Press("v_not_listed")==System.Net.HttpStatusCode.NoContent,"sends a press to the PC for checking");
+            await Task.Delay(300);
+            if(Game.Taps!=priorTaps)throw new Exception("A phone ran an action the game does not list");
+            await Press("v_lights");
+            DeviceChecks.Verify(await DeviceChecks.Hear(feed,"v_lights \\u2022 Ok") is not null,"hears the answer to its press");
+            if(Game.Taps!=priorTaps+1||Game.LastAction!="v_lights"||Game.Hold!=null)throw new Exception("A phone press did not run exactly once");
+            Console.WriteLine("PASS a phone press runs one listed action once");
             await Js("$('deviceList').querySelector('button').click()");
             await Assert("!$('deviceList').childElementCount&&!$('deviceEmpty').hidden","removed phone leaves the list");
             DeviceChecks.Verify(await DeviceChecks.Hear(feed,"never sent") is null,"loses the feed when removed on the PC");
@@ -2147,7 +2161,7 @@ class Checks
         await Tap("#deviceOn");
         await Assert("!$('deviceOn').checked&&$('devicePair').hidden","switching off hides the scan code");
         await Js("$('settings').close()");
-        if(Game.Taps!=priorTaps)throw new Exception("A phone sent a command");
+        if(Game.Taps!=priorTaps+1)throw new Exception("A phone sent an extra command");
         Game.Reject=true;
         web.Reload();await Task.Delay(500);
         await Assert("mode==='Offline' && message.includes('rejected') && !retryTimer","changed passphrase stops automatic retries");

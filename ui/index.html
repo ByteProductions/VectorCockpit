@@ -46,7 +46,6 @@
   <button id="controlProfile" hidden>Shared layout</button>
   <button id="drawerButton" title="Show your contracts beside this screen" aria-label="Contracts" aria-controls="contractDrawer" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5ZM9 8h6M9 12h6M9 16h4"/></svg></button>
   <button id="tapLock" hidden aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 11h14v10H5Z"/><path class="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Lock</span></button>
-  <button id="soundButton" hidden aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4Z"/><path class="waves" d="M16 9q3 3 0 6M18.5 6q6 6 0 12"/></svg><span>Sound off</span></button>
   <button id="commands" title="Game commands for this connection">Actions</button>
   <button id="auto" title="Follow walking, piloting, driving, turret and mining modes" aria-pressed="true">Auto on</button>
   <button id="connect"><i></i><span id="source">Demo</span></button>
@@ -187,7 +186,7 @@
     <button id="lookReset">Default look</button>
   </section>
   <section id="set-warnings" data-name="Warnings" data-remote>
-    <label class="check"><input type="checkbox" id="voice"><span id="voiceLabel">Speak live ship warnings</span></label>
+    <label class="check"><input type="checkbox" id="voice">Speak live ship warnings</label>
     <div class="row" id="voiceRow"><label>Voice<select id="voiceKind"><option value="female">Ship AI · Female</option><option value="male">Ship AI · Male</option><option value="windows">Windows voice</option></select></label><button id="voiceTest">Play a sample</button></div>
     <label class="check"><input type="checkbox" id="largeAlerts">Show urgent warnings in large text</label>
     <label class="check"><input type="checkbox" id="lowAltitude">Warn when descending fast near the ground</label>
@@ -209,7 +208,7 @@
     <p id="deviceFull" hidden>Ten devices are connected. Remove one to add another.</p>
     <h3>Your devices</h3>
     <p id="deviceEmpty">None yet.</p><div id="deviceList"></div>
-    <p>Opens in the browser of a phone, tablet or second PC on the same home network. Display only: devices cannot press ship buttons. Nothing goes over the internet. The link is not encrypted, so use it only on a network you trust. If Windows asks about the firewall, allow private networks.</p>
+    <p>Opens in the browser of a phone, tablet or second PC on the same home network. A connected device can press the same ship buttons as this PC while <b>Enable game buttons</b> is on here. Nothing goes over the internet. The link is not encrypted, so use it only on a network you trust. If Windows asks about the firewall, allow private networks.</p>
   </section>
   <section id="set-updates" data-name="Updates" data-host>
     <label class="check"><input type="checkbox" id="updates">Check GitHub for a new version at launch</label>

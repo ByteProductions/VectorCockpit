@@ -180,7 +180,7 @@ function radialWheel(id,{ready,groups,run,note}){
     svg.addEventListener('click',pick);
     svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}});
   }
-  return {init,open,close,seated:()=>!remote&&ready(),update:()=>{if(dialog().open)draw()}};
+  return {init,open,close,seated:ready,update:()=>{if(dialog().open)draw()}};
 }
 
 const emoteGroups=[
@@ -215,12 +215,12 @@ const emoteWheel=radialWheel('gestures',{
 
 // A string is a control with its own availability rules. A pair is a plain game action.
 const shipGroups=[
-  ['flight','Flight','speed',['mode','coupled','vtol','cruise','limiter','gsafe','esp',['v_transform_cycle','Transform']]],
+  ['flight','Flight','speed',['lights','mode','coupled','vtol','cruise','limiter','gsafe','esp',['v_transform_cycle','Transform']]],
   ['assists','Assists','coupled',['stability','proximity','gravityComp','wind','advancedHud','flightNight',['v_ifcs_reset_gmeter_max','Reset G meter']]],
   ['power','Power','power',['power','engines','shieldGen','weapons',
     [allocationName('weapons'),'Weapons +'],[allocationName('engine'),'Engines +'],[allocationName('shields'),'Shields +'],['v_engineering_assignment_reset','Reset priority']]],
   ['weapons','Weapons','weapons',['decoy','noise','gimbals','stagger','precision','lag','singlePip','fadePips']],
-  ['landing','Landing','gear',['ready','gear','lights','atc',['v_atc_loading_area_request','Loading area'],['v_toggle_docking_request','Docking'],'doors','locks']],
+  ['landing','Landing','gear',['ready','gear','atc',['v_atc_loading_area_request','Loading area'],['v_toggle_docking_request','Docking'],'doors','locks']],
   ['scan','Scan & QT','scan',['ping',['v_scanning_trigger_scan','Scan'],['v_inc_scan_focus_level','Focus +'],['v_dec_scan_focus_level','Focus -'],
     ['v_target_hail','Hail target'],'starmap','travel']],
   ['modes','Seat mode','',[['v_set_flight_mode','Flight'],['v_set_guns_mode','Guns'],['v_set_scan_mode','Scan'],['v_set_quantum_mode','Quantum'],['v_set_mining_mode','Mining'],

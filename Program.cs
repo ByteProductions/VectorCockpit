@@ -63,6 +63,10 @@ public sealed class Cockpit : Window
         if(main==null){
             devices=new DeviceScreen(directory,Path.Combine(AppContext.BaseDirectory,"ui"),testProfile==null?null:System.Net.IPAddress.Loopback,testProfile==null?DeviceScreen.DefaultPort:0);
             devices.Changed+=()=>Dispatcher.BeginInvoke(ShowDevices);
+            // The same call as a button in this window, so game buttons must be enabled here first.
+            devices.Pressed+=p=>Dispatcher.BeginInvoke(async ()=>{
+                if(session is {} live&&source=="Live"&&p.Connection==generation)await live.TriggerAsync(p.Name,p.Hold,p.Suit);
+            });
         }
         Title = "Vector Cockpit   /   Demo";
         ShowActivated = false;

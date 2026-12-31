@@ -9,8 +9,9 @@ using System.Text.Json;
 namespace VectorCockpit;
 
 // Shows the dash in the browser of the player's own phone, tablet or second PC on the home network.
-// Display only: no route accepts a game command. Off until switched on. Each device is paired with a
-// short-lived code shown on this PC. Traffic is plain HTTP and is accepted from private addresses only.
+// A paired device can also press the dash's game buttons. This class only passes a press on: the PC runs it
+// through the same checks as its own buttons. Off until switched on. Each device is paired with a short-lived
+// code shown on this PC. Traffic is plain HTTP and is accepted from private addresses only.
 internal sealed class DeviceScreen : IDisposable
 {
     internal const int DefaultPort = 2943;
@@ -20,7 +21,8 @@ internal sealed class DeviceScreen : IDisposable
 
     internal record Device(string Id, string Name, string Key, string Added);
     record Settings(bool On, Device[] Devices);
-    record State(int Source, string Mode, int Connection, long Turn, string? Frame);
+    record State(int Source, string Mode, int Connection, string? Frame, string? Actions, string? Notice, long Said);
+    internal record Press(int Connection, string Name, uint Hold, bool Suit);
 
     readonly string path, ui;
     readonly IPAddress? testAddress;
@@ -28,7 +30,7 @@ internal sealed class DeviceScreen : IDisposable
     readonly object gate = new();
     readonly Dictionary<string, List<CancellationTokenSource>> open = new();
     Settings settings = new(false, []);
-    State state = new(1, "Demo", 0, 0, null);
+    State state = new(1, "Demo", 0, null, null, null, 0);
     TaskCompletionSource next = Fresh();
     TcpListener? listener;
     CancellationTokenSource? running;
@@ -38,6 +40,7 @@ internal sealed class DeviceScreen : IDisposable
     bool disposed;
 
     internal event Action? Changed;
+    internal event Action<Press>? Pressed;
     internal string? Problem { get; private set; }
     internal string? Address { get; private set; }
 
@@ -115,17 +118,19 @@ internal sealed class DeviceScreen : IDisposable
 
     internal void Source(string mode, int connection)
     {
-        lock (gate) { state = new(state.Source + 1, mode, connection, state.Turn + 1, null); Wake(); }
+        lock (gate) { state = new(state.Source + 1, mode, connection, null, null, null, state.Said); Wake(); }
     }
 
-    // Only telemetry frames are forwarded. Command lists, notices and link details stay on this PC.
+    // Only readings, the action list and the game's answers are forwarded. Link details stay on this PC.
     internal void Publish(string json, int connection)
     {
-        if (!json.StartsWith($"{{\"connection\":{connection},\"payload\":{{\"type\":\"frame\",", StringComparison.Ordinal)) return;
+        bool Is(string type) => json.StartsWith($"{{\"connection\":{connection},\"payload\":{{\"type\":\"{type}\",", StringComparison.Ordinal);
+        bool frame = Is("frame"), actions = Is("actions");
+        if (!frame && !actions && !Is("notice")) return;
         lock (gate)
         {
             if (connection != state.Connection) return;
-            state = state with { Frame = json, Turn = state.Turn + 1 };
+            state = frame ? state with { Frame = json } : actions ? state with { Actions = json } : state with { Notice = json, Said = state.Said + 1 };
             Wake();
         }
     }
@@ -295,6 +300,20 @@ internal sealed class DeviceScreen : IDisposable
             Changed?.Invoke();
             return;
         }
+        if (request.Method == "POST" && request.Path == "/tap")
+        {
+            if (Known(request.Headers.GetValueOrDefault("Cookie") ?? "") == null) { await Plain("401 Unauthorized"); return; }
+            // A browser always names the page a press came from. Only this dash may send one.
+            if (request.Headers.GetValueOrDefault("Origin") != "http://" + address) { await Plain("403 Forbidden"); return; }
+            if (request.Headers.GetValueOrDefault("Content-Type")?.Split(';')[0].Trim() != "application/json") { await Plain("415 Unsupported Media Type"); return; }
+            if (ReadPress(request.Body) is not { } press) { await Plain("400 Bad Request"); return; }
+            bool current;
+            lock (gate) current = state.Mode == "Live" && state.Connection == press.Connection;
+            if (!current) { await Plain("409 Conflict"); return; }
+            Pressed?.Invoke(press);
+            await Reply(stream, "204 No Content", "text/plain", [], limit.Token);
+            return;
+        }
         if (request.Method != "GET") { await Plain("405 Method Not Allowed"); return; }
         // The home screen icon and name hold nothing private, and phones fetch them without the cookie.
         if (request.Path == "/app.webmanifest")
@@ -329,21 +348,27 @@ internal sealed class DeviceScreen : IDisposable
             await Reply(stream, "200 OK", "text/html; charset=utf-8", Encoding.UTF8.GetBytes(page), limit.Token);
             return;
         }
-        if (request.Path.StartsWith("/voice/", StringComparison.Ordinal))
-        {
-            // The same rule as below: only a clip already in one of the two voice folders matches.
-            var clip = new[] { "female", "male" }.Select(kind => Path.Combine(ui, "voice", kind)).Where(Directory.Exists)
-                .SelectMany(folder => Directory.EnumerateFiles(folder, "*.mp3"))
-                .FirstOrDefault(f => $"/voice/{Path.GetFileName(Path.GetDirectoryName(f))}/{Path.GetFileName(f)}" == request.Path);
-            if (clip == null) { await Plain("404 Not Found"); return; }
-            await Reply(stream, "200 OK", "audio/mpeg", await File.ReadAllBytesAsync(clip, limit.Token).ConfigureAwait(false), limit.Token);
-            return;
-        }
         // Only names already in the ui folder match, so a path cannot leave it.
         var file = Directory.EnumerateFiles(ui).FirstOrDefault(f => "/" + Path.GetFileName(f) == request.Path);
         var type = Path.GetExtension(file) switch { ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8", _ => null };
         if (file == null || type == null) { await Plain("404 Not Found"); return; }
         await Reply(stream, "200 OK", type, await File.ReadAllBytesAsync(file, limit.Token).ConfigureAwait(false), limit.Token);
+    }
+
+    static Press? ReadPress(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var m = doc.RootElement;
+            if (m.ValueKind != JsonValueKind.Object || !m.TryGetProperty("connection", out var c) || c.ValueKind != JsonValueKind.Number || !c.TryGetInt32(out var connection) ||
+                !m.TryGetProperty("name", out var n) || n.ValueKind != JsonValueKind.String || n.GetString() is not { Length: > 0 and <= 96 } name ||
+                !name.All(x => char.IsAsciiLetterOrDigit(x) || x is '_' or '-' or '.')) return null;
+            uint hold = 0;
+            if (m.TryGetProperty("hold", out var h) && (h.ValueKind != JsonValueKind.Number || !h.TryGetUInt32(out hold) || hold > 10000)) return null;
+            return new(connection, name, hold, m.TryGetProperty("suit", out var s) && s.ValueKind == JsonValueKind.True);
+        }
+        catch (JsonException) { return null; }
     }
 
     const string Manifest = """
@@ -364,7 +389,8 @@ internal sealed class DeviceScreen : IDisposable
         int from = html.IndexOf("connect-src ", StringComparison.Ordinal), to = html.IndexOf("; base-uri", StringComparison.Ordinal);
         if (from < 0 || to < from || !html.Contains(script)) throw new IOException("The page does not match this version.");
         return (html[..from] + "connect-src 'self'; manifest-src 'self'" + html[to..])
-            .Replace("media-src 'self'", "media-src blob:")
+            // Ship warnings are spoken on the PC only, so a device may not play sound at all.
+            .Replace("media-src 'self'; ", "")
             .Replace(script, HomeScreen + "<link rel=\"manifest\" href=\"/app.webmanifest\">\n<link rel=\"stylesheet\" href=\"remote.css\">\n<script defer src=\"remote.js\"></script>\n" + script)
             .Replace("content=\"width=device-width,initial-scale=1\"", "content=\"width=device-width,initial-scale=1,viewport-fit=cover\"");
     }
@@ -379,7 +405,7 @@ internal sealed class DeviceScreen : IDisposable
             input,button{width:100%;height:54px;font:inherit;border-radius:4px;border:1px solid #2b5261;background:#0b1a25;color:inherit;margin-bottom:12px}
             input{text-align:center;letter-spacing:.3em;text-transform:uppercase;font-size:22px}button{background:#66dafa;color:#07151e;font-weight:600}</style></head><body>
             <form method="post" action="/pair"><h1>Vector Cockpit</h1>
-            <p>{{(given.Length > 0 ? "Show the dash on this device? It can only display readings. It cannot press ship buttons." : "On your PC, open Display settings, then Phone or tablet. Scan the code there, or type it here.")}}</p>
+            <p>{{(given.Length > 0 ? "Use the dash on this device? It shows your readings and can press ship buttons in the game." : "On your PC, open Display settings, then Phone or tablet. Scan the code there, or type it here.")}}</p>
             {{(problem.Length > 0 ? $"<p class=\"bad\">{problem}</p>" : "")}}
             <input name="code" value="{{given}}" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code" required><button>Connect this device</button>
             {{(apple ? "<p class=\"tip\"><b>Want it as an app?</b> Before you connect, tap Share, then Add to Home Screen. Open the new icon and connect there.</p>" : "")}}</form></body></html>
@@ -444,7 +470,10 @@ internal sealed class DeviceScreen : IDisposable
         {
             await Write(stream, $"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n{Safety}Connection: close\r\n\r\nretry: 2000\n\n", ended.Token).ConfigureAwait(false);
             int source = 0;
-            long turn = -1;
+            string? frame = null, actions = null;
+            // Answers given before this device joined are not repeated to it.
+            long said;
+            lock (gate) said = state.Said;
             while (true)
             {
                 State now;
@@ -452,9 +481,15 @@ internal sealed class DeviceScreen : IDisposable
                 lock (gate) { now = state; waiting = next.Task; }
                 var text = new StringBuilder();
                 if (now.Source != source)
+                {
+                    frame = actions = null;
                     text.Append("data: ").Append(JsonSerializer.Serialize(new { type = "source", mode = now.Mode, connection = now.Connection })).Append("\n\n");
-                if (now.Turn != turn && now.Frame != null) text.Append("data: ").Append(now.Frame).Append("\n\n");
-                source = now.Source; turn = now.Turn;
+                }
+                void Add(string? item) { if (item != null) text.Append("data: ").Append(item).Append("\n\n"); }
+                if (!ReferenceEquals(now.Actions, actions)) Add(now.Actions);
+                if (!ReferenceEquals(now.Frame, frame)) Add(now.Frame);
+                if (now.Said != said) Add(now.Notice);
+                source = now.Source; actions = now.Actions; frame = now.Frame; said = now.Said;
                 if (text.Length == 0) text.Append("event: ping\ndata: 1\n\n");
                 await Write(stream, text.ToString(), ended.Token).ConfigureAwait(false);
                 await Task.WhenAny(waiting, Task.Delay(2000, ended.Token)).ConfigureAwait(false);

@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const host = window.chrome?.webview;
-const send = (type, data = {}) => host?.postMessage({type, connection, ...data});
+const send = (type, data = {}) => host?host.postMessage({type, connection, ...data}):type==='tap'?window.vectorRemote?.tap({connection, ...data}):undefined;
 const key = 'edge-systems.layout.v3';
 // Set only on a paired phone, tablet or second PC, which can show readings but not send anything.
 const remote = window.vectorRemote;

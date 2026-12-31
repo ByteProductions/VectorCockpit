@@ -66,7 +66,7 @@ Tap the ship drawing to open the **ship wheel**. Small corner brackets mark the 
 2. Tap an action in the outer ring. One tap sends one action.
 3. Tap **Close** in the middle when you finish.
 
-The ship wheel has Flight, Assists, Power, Weapons, Landing, Scan & QT, Seat mode, Industry and Emergency. It stays open so you can change several settings, and closes when you leave the seat. Switches show the state the game reports. A dim action is unavailable in the current state. Groups with no listed action are hidden. **Emergency** actions, hail, docking and loading area requests ask you to confirm. Actions outside the wheel remain in the **Actions** list.
+The ship wheel has Flight, Assists, Power, Weapons, Landing, Scan & QT, Seat mode, Industry and Emergency. **Lights** is first under Flight. It stays open so you can change several settings, and closes when you leave the seat. Switches show the state the game reports. A dim action is unavailable in the current state. Groups with no listed action are hidden. **Emergency** actions, hail, docking and loading area requests ask you to confirm. Actions outside the wheel remain in the **Actions** list.
 
 The emote wheel has Greet, Signal, Celebrate, Taunt and Mood, and closes after each emote. New emotes from a game update appear under **More**. Both wheels need game buttons enabled when you connect.
 
@@ -76,11 +76,11 @@ Each group has its own color and each action its own icon. After you have used t
 
 Open **Deck** for every ship control and emote as a large button. **Ship** and **Emotes** switch by themselves when you sit down or stand up, and you can tap either one. Pick a group, then tap a button. One tap sends one action, with the same rules as the wheels: only actions the game lists can be used, switches show the reported state and Emergency actions ask you to confirm.
 
-To fill the **Favorites** panel, tap **Pick favorites**, tap the controls you want in the order you want them, then tap **Done**. Nothing is sent to the game while you pick. Ship controls and emotes each keep their own list of up to 24, saved on this PC. A favorite your ship or seat does not offer stays in place and reads **Unavailable**. Emergency actions cannot be favorites. Deck is not shown on phones and tablets.
+**Favorites** starts with Lights, Gear, Call ATC, Flight ready, All doors and Door locks. To choose your own, tap **Pick favorites**, tap the controls you want in the order you want them, then tap **Done**. Nothing is sent to the game while you pick. Ship controls and emotes each keep their own list of up to 24, saved on this PC. A favorite your ship or seat does not offer stays in place and reads **Unavailable**. Emergency actions cannot be favorites. Phones and tablets have Deck too, with their own favorites.
 
 ### Lock the buttons
 
-Tap **Lock** at the top so a stray touch cannot press anything in the game. The padlock turns orange and game buttons turn dashed and dim. The lock covers every window: switches, touch buttons, both wheels, Deck, the Actions list and pop-outs. Screens, settings and readings still work. To unlock, hold the padlock for about a second. The lock stays on after a restart until you unlock it. The button appears once game buttons are available.
+Tap **Lock** at the top so a stray touch cannot press anything in the game. The padlock turns orange and game buttons turn dashed and dim. The lock covers every window: switches, touch buttons, both wheels, Deck, the Actions list and pop-outs. Phones and tablets have their own lock. Screens, settings and readings still work. To unlock, hold the padlock for about a second. The lock stays on after a restart until you unlock it. The button appears once game buttons are available.
 
 ### Contracts on any screen
 
@@ -203,7 +203,7 @@ The **Refinery ready** badge appears in the footer of every open dashboard windo
 
 ## Phone, tablet or second PC
 
-Show the dash in the browser of your own phone, tablet or second PC on the same home network. It is off until you switch it on.
+Show the dash in the browser of your own phone, tablet or second PC on the same home network, and press ship buttons from there. It is off until you switch it on.
 
 1. Open **Settings → Phone or tablet** and turn on **Show the dash on my own devices**. If Windows asks about the firewall, allow **private networks**. Windows can ask again after you move to a new version.
 2. Scan the code with the device's camera, then tap **Connect this device**. With no camera, open the address shown and type the code.
@@ -220,19 +220,20 @@ The icon points to your PC's address, so add it again if your router changes tha
 
 ### Good to know
 
-- **Display only.** Devices cannot press ship buttons, and the PC has no way to accept a command from them.
+- **Ship buttons.** A connected device can press the same game buttons as the PC: switches, touch buttons, both wheels, Deck and the Actions list. Turn on **Enable game buttons** on the PC first. That switch covers every device, so without it they only show readings. Your PC makes the same checks as for its own buttons, Emergency actions still ask you to confirm, and each tap is sent once and never repeated. Devices connected in an earlier version get buttons too. Select **Remove** for any that should not have them.
+- **Lock.** The padlock on a device locks that device only. The padlock on the PC locks the PC's windows only.
 - **Any screen size.** Panels arrange themselves for the device: two columns on an upright phone, four on an upright tablet and the desktop layout on wider screens. Turn the device and it rearranges. Text size, colors and the clock are set separately on each device.
-- **Screens.** Flight, On Foot, Ground, MFD, Systems, Weapons, Navigation, Contracts, Alerts, Mining and Performance. Blueprints, Refinery, Keybinds, Social, Org and Controls stay on the PC.
-- **Spoken warnings.** Tap the speaker icon at the top to hear ship warnings from that device. Pick the voice under **Settings → Warnings** there. Browsers block sound until you touch the page, so after a reload the icon can turn amber: tap anywhere once. Keep the page open and the screen awake, because a locked or hidden page cannot warn you. The repair, fuel and restock reminder is spoken on the PC only. Turn the voice off on the PC if you do not want to hear both.
+- **Screens.** Flight, On Foot, Ground, MFD, Systems, Weapons, Navigation, Deck, Contracts, Alerts, Mining and Performance. Blueprints, Refinery, Keybinds, Social, Org and Controls stay on the PC.
+- **No sound.** Spoken warnings always play on the PC. A phone or tablet shows the same warnings on screen and stays silent.
 - **Lost link.** If the PC app closes or the Wi-Fi drops, the device clears its readings within about seven seconds and keeps trying to reconnect.
 - **If it does not open:** check that both are on the same network, that it is not a guest network, and that Windows treats the network as private. If your router gives the PC a new address, scan a new code.
 - Set the device's own screen timeout to stay on.
 
-Codes work once, for up to five minutes, while that section is open. Up to ten devices can connect. The link is not encrypted, so use it only on a network you trust.
+Codes work once, for up to five minutes, while that section is open. Up to ten devices can connect. The link is not encrypted, so someone already on your network could read it and press buttons as your device. Use it only on a network you trust.
 
 ## Privacy and support
 
-- **Game connection.** Telemetry stays on your PC over `127.0.0.1:2942`, unless you turn on **Phone or tablet** to show it on your own devices at home. That goes straight across your home network on port 2943, never through the internet, and leaves out your passphrase. The app does not capture the game screen, upload logs or write game files. The optional LIVE log reader keeps summaries in memory during the connection.
+- **Game connection.** Telemetry stays on your PC over `127.0.0.1:2942`, unless you turn on **Phone or tablet** to use it on your own devices at home. Readings and button presses go straight across your home network on port 2943, never through the internet, and leave out your passphrase. The app does not capture the game screen, upload logs or write game files. The optional LIVE log reader keeps summaries in memory during the connection.
 - **Local storage.** Layouts, planner entries, cached recipes and preferences stay in `%LOCALAPPDATA%\EdgeSystems` for compatibility with earlier builds. **Remember on this PC** protects the passphrase with Windows DPAPI for your account. Use **Forget link** to remove it. To reset all settings, close the app and move that folder aside. Keep backups private.
 - **Update check.** At launch, and when you tap **Check now**, the app asks GitHub for the public Vector Cockpit release list. GitHub sees your IP address and the app name. No install ID, game data or usage is sent, and nothing is downloaded or installed by itself. Turn it off under **Settings → Updates → Check GitHub for a new version at launch**. The download total shown there is GitHub's own count of release ZIPs, not a count of people or active installs.
 - **Optional downloads.** Updating blueprints or looking up missions contacts [Star Citizen Wiki](https://api.star-citizen.wiki/blueprints). The service sees your IP address and the requested page number or public blueprint ID. Searches and tracked recipes stay local.

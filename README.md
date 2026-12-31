@@ -86,7 +86,7 @@ The power bars above show Demo values. In a live session you can see which syste
 
 ![Flight, On Foot and Mining on a phone with simulated readings](docs/vector-phone.png)
 
-Show the dash on your own phone, tablet or second PC at home. Open **Settings → Phone or tablet**, scan the code and tap **Connect this device**. It is display only and off until you switch it on. You can also [add it to the home screen](GUIDE.md#phone-tablet-or-second-pc).
+Show the dash on your own phone, tablet or second PC at home. Open **Settings → Phone or tablet**, scan the code and tap **Connect this device**. It can press the same ship buttons as your PC once **Enable game buttons** is on there. It is off until you switch it on. You can also [add it to the home screen](GUIDE.md#phone-tablet-or-second-pc).
 
 ### On Foot
 
@@ -116,7 +116,7 @@ In this example, the rock needs **131%** of the Helix I's available power. Addin
 
 Ship diagrams and mining calculations are approximate. Available data and commands vary by ship, seat and game patch. In the Windows app, open **Actions → Inspect game** to see what your session exposes.
 
-**Privacy.** Game data and settings stay on your PC, unless you turn on **Phone or tablet**. That sends readings straight to the devices you connect on your home network, never through the internet. Vector Cockpit never captures the game screen. Optional blueprint downloads and mission lookups contact Star Citizen Wiki. A launch check asks GitHub for the latest version, and you can turn it off. [See what gets saved](GUIDE.md#privacy-and-support).
+**Privacy.** Game data and settings stay on your PC, unless you turn on **Phone or tablet**. That sends readings to the devices you connect, and their button presses back, straight across your home network and never through the internet. Vector Cockpit never captures the game screen. Optional blueprint downloads and mission lookups contact Star Citizen Wiki. A launch check asks GitHub for the latest version, and you can turn it off. [See what gets saved](GUIDE.md#privacy-and-support).
 
 **License.** Original work uses [Zero-Clause BSD](LICENSE). The [CIG SDK terms](sdk/LICENSE) and [notice](sdk/NOTICE) apply separately. The [voice clips](ui/voice/LICENSE.txt) are AI-generated with ElevenLabs and are not covered by the open source license. Star Citizen integrations must remain free and noncommercial unless RSI gives written permission. Neither RSI nor Cloud Imperium Games endorses or supports Vector Cockpit.
 

@@ -1,9 +1,9 @@
 'use strict';
 // Loaded only on a paired phone, tablet or second PC. Reads the feed from Vector Cockpit on the home network.
-// Nothing here can send a command: the page has no desktop host, and the feed only goes one way.
+// The page has no desktop host. The one thing it can send is a press of a game button, which the PC checks and runs.
 document.documentElement.classList.add('remote');
 window.vectorRemote=(()=>{
-  const screens=['flight','foot','ground','mfd','systems','weapons','nav','contracts','alerts','mining','performance'];
+  const screens=['flight','foot','ground','mfd','systems','weapons','nav','deck','contracts','alerts','mining','performance'];
   let hear=()=>{}, feed, heard=0, down=false, checking=false;
   const lost=message=>{
     if(!down)hear({data:{type:'source',mode:'Offline',connection:-1,message}});
@@ -55,23 +55,20 @@ window.vectorRemote=(()=>{
   // Planner tabs keep their entries on the PC, so they are left out here.
   function layout(config){
     config.pages=config.pages.filter(p=>screens.includes(p.id));
-    for(const p of config.pages)p.items=p.items.filter(i=>!['refinery','action','deck','favorites'].includes(i.kind));
+    for(const p of config.pages)p.items=p.items.filter(i=>!['refinery','action'].includes(i.kind));
     // Mining gives the space of its missing planner to the other two panels.
     const pair=config.pages.find(p=>p.id==='mining')?.items;
     if(pair?.length===2)pair.forEach((p,i)=>{p.x=1+6*i;p.w=6});
     return config;
   }
-  // Warning clips are kept in memory, so one still plays at once on a slow network.
-  const clips=new Map(),loading=new Set();
-  function loadClips(kind,cues){
-    for(const cue of cues){
-      const id=kind+'/'+cue;
-      if(clips.has(id)||loading.has(id))continue;
-      loading.add(id);
-      fetch('/voice/'+id+'.mp3').then(async r=>{if(r.ok)clips.set(id,URL.createObjectURL(await r.blob()))}).catch(()=>{}).finally(()=>loading.delete(id));
-    }
+  // Sent once and never repeated: a press that arrives late or twice could undo itself.
+  async function tap(press){
+    let status=0;
+    try{status=(await fetch('/tap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(press),signal:AbortSignal.timeout(3000)})).status}catch{}
+    if(status===204)return;
+    notify(status===409?'The game connection changed. Try again.':status===401?'This device was removed on your PC.':'Your PC did not answer. Check the game before you press again.');
   }
-  return {layout,loadClips,clip:(kind,cue)=>clips.get(kind+'/'+cue),stacked:()=>small.matches,
+  return {layout,tap,stacked:()=>small.matches,
     addEventListener(_,f){hear=f},
     start(){small.addEventListener('change',()=>{arrange();render()});suggest();open();setInterval(watch,1000)}};
 })();

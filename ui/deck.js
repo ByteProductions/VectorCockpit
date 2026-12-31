@@ -14,13 +14,14 @@ const deck=(()=>{
           .concat(emoteActions.groups().filter(g=>g.items.some(i=>!known.has(i.id))));
       }}
   };
+  // Shown until favorites are picked, so the controls every ship has are never a search away.
+  const starters={ship:['lights','gear','atc','ready','doors','locks'],emote:[]};
   const chosen={};
   let set='ship',side=null,picking=false;
   function read(){
-    try{
-      const saved=JSON.parse(localStorage.getItem(key));
-      return Object.fromEntries(Object.keys(sets).map(k=>[k,Array.isArray(saved?.[k])?[...new Set(saved[k])].filter(id=>typeof id==='string').slice(0,most):[]]));
-    }catch{return {ship:[],emote:[]}}
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+    return Object.fromEntries(Object.keys(sets).map(k=>[k,Array.isArray(saved?.[k])?[...new Set(saved[k])].filter(id=>typeof id==='string').slice(0,most):[...starters[k]]]));
   }
   // Sitting down or standing up brings the matching set forward. A choice by hand lasts until then.
   function follow(){
@@ -42,7 +43,7 @@ const deck=(()=>{
     const groups=picking?sets[set].all():live(),group=groups.find(g=>g.key===chosen[set])||groups[0],now=lookup(live()),favorites=read()[set];
     const bar='<div class="deckBar">'+Object.entries(sets).map(([k,s])=>'<button data-deck-set="'+k+'" aria-pressed="'+(k===set)+'">'+s.name+'</button>').join('')+
       '<button data-deck-pick aria-pressed="'+picking+'">'+(picking?'Done':'Pick favorites')+'</button></div>';
-    if(!group)return bar+empty(!actions.length?'Game buttons are off. Turn on Enable game buttons under Settings, Game link.':
+    if(!group)return bar+empty(!actions.length?'Game buttons are off. Turn on Enable game buttons '+(remote?'on your PC, ':'')+'under Settings, Game link.':
       sets[set].ready()?'The game lists none of these actions right now.':sets[set].wait);
     return bar+'<div class="deckBar deckGroups">'+groups.map(g=>'<button data-deck-group="'+g.key+'" aria-pressed="'+(g===group)+'" style="'+shade(g)+'">'+escapeText(g.label)+'</button>').join('')+'</div>'+
       '<div class="scroll deckTiles">'+group.items.map(i=>tile(i,group,now.get(i.id)?.item,favorites)).join('')+'</div>';

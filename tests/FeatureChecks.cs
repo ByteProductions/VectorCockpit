@@ -85,15 +85,31 @@ static class FeatureChecks
               return added.pages.length===old.pages.length+1&&added.pages[0].name==='Mine'&&again.pages.filter(p=>p.id==='deck').length===1&&again.pages.find(p=>p.id==='deck').hidden;
             })()
             ""","a saved layout gains Deck once and can hide it");
-        await js("localStorage.setItem('edge-systems.deck.v1','broken');data=demo;$('toast').textContent='';selectPage(config.pages.find(p=>p.id==='deck'))");
-        await Assert("document.querySelectorAll('.deckTile').length>0&&!!document.querySelector('.favorites .empty')","Deck opens with damaged favorites");
+        await js("localStorage.removeItem('edge-systems.deck.v1');data=demo;$('toast').textContent='';selectPage(config.pages.find(p=>p.id==='deck'))");
+        const string starters="[...document.querySelectorAll('.favorites [data-deck]')].map(b=>b.dataset.id).join()==='lights,gear,atc,ready,doors,locks'";
+        await Assert(starters+"&&!localStorage.getItem('edge-systems.deck.v1')","Deck favorites start with the common ship controls");
+        await Assert("document.querySelector('[data-deck-group]').getAttribute('aria-pressed')==='true'&&document.querySelector('.deck [data-deck]').dataset.id==='lights'&&shipActions.groups().filter(g=>g.items.some(i=>i.id==='lights')).map(g=>g.key).join()==='flight'","Lights is the first control of the first Deck and wheel group");
+        await js("localStorage.setItem('edge-systems.deck.v1','broken');refresh(true)");
+        await Assert(starters,"damaged favorites fall back to the common controls");
+        await Tap("[data-deck-pick]");
+        await Tap(".deck [data-deck=ship][data-id=vtol]");
+        await Assert("JSON.parse(localStorage.getItem('edge-systems.deck.v1')).ship.join()==='lights,gear,atc,ready,doors,locks,vtol'","the first pick adds to the starting favorites");
+        await Tap("[data-deck-pick]");
+        await js("localStorage.setItem('edge-systems.deck.v1',JSON.stringify({ship:[],emote:[]}));refresh(true)");
+        await Assert("document.querySelectorAll('.deckTile').length>0&&!!document.querySelector('.favorites .empty')","favorites that were cleared by hand stay empty");
+        await js("selectPage(config.pages.find(p=>p.id==='flight'));window.vectorBefore=page.vector;page.vector=false;document.head.insertAdjacentHTML('beforeend','<link id=remoteLook rel=stylesheet href=remote.css>');document.documentElement.classList.add('remote','stacked');render()");
+        await Task.Delay(600);
+        await Assert("(()=>{const at=k=>document.querySelector('#grid .'+k).offsetTop,b=document.querySelector('#grid .flight [data-control=lights]');return getComputedStyle($('grid')).overflowY==='auto'&&at('vehicle')<at('flight')&&at('flight')<at('drive')&&at('flight')<at('fuel')&&b.clientHeight>=40})()","an upright phone shows the ship switches right under the ship");
+        await js("document.documentElement.classList.remove('remote','stacked');$('remoteLook').remove();page.vector=vectorBefore;if(vectorBefore===undefined)delete page.vector;selectPage(config.pages.find(p=>p.id==='deck'))");
         await Tap("[data-deck-group=landing]");
         await Assert("document.querySelector('[data-deck-group=landing]').getAttribute('aria-pressed')==='true'&&!$('toast').textContent","choosing a Deck group sends nothing");
+        await Tap("[data-deck-group=flight]");
         await Tap(".deck [data-deck=ship][data-id=lights]");
         await Assert("data.lights==='On'&&$('toast').textContent.includes('Simulated')&&document.querySelector('.deck [data-id=lights]').classList.contains('lit')","one Deck tap runs one action and shows the state");
         await js("data=demo;$('toast').textContent='';refresh(true)");
         await Tap("[data-deck-pick]");
         await Tap(".deck [data-deck=ship][data-id=lights]");
+        await Tap("[data-deck-group=landing]");
         await Tap(".deck [data-deck=ship][data-id=gear]");
         await Assert("!$('toast').textContent&&data.lights==='Off'&&[...document.querySelectorAll('.favorites [data-deck]')].map(b=>b.dataset.id).join()==='lights,gear'","picking favorites keeps their order and sends nothing");
         await Tap("[data-deck-group=emergency]");
@@ -143,7 +159,7 @@ static class FeatureChecks
         await js("$('voiceTest').click()");
         await Assert("voice.sound.src.endsWith('/voice/female/missile.mp3')&&voice.sound.currentTime>0","a sample plays before warnings are switched on");
         await js("voice.stop();host.postMessage=voicePost;$('settings').close()");
-        await Assert("$('soundButton').hidden","the phone sound button stays off the PC");
+        await Assert("!$('soundButton')","spoken warnings are made for the PC only");
         await js("""
             config=featureKept.config;page=config.pages.find(p=>p.id===featureKept.page);data=demo;$('toast').textContent='';
             featureKept.deck===null?localStorage.removeItem('edge-systems.deck.v1'):localStorage.setItem('edge-systems.deck.v1',featureKept.deck);

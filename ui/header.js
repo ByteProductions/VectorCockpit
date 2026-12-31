@@ -7,7 +7,7 @@ const tapLock=(()=>{
   let on=false,timer,held=false;
   function draw(){
     const b=$('tapLock');
-    b.hidden=!!remote||editing||!(on||actions.length||Object.keys(counterKeys).length);
+    b.hidden=editing||!(on||actions.length||Object.keys(counterKeys).length);
     b.setAttribute('aria-pressed',String(on));
     b.title=on?'Buttons are locked. Hold to unlock':'Lock the game buttons against stray taps';
     b.setAttribute('aria-label',b.title);
@@ -20,7 +20,7 @@ const tapLock=(()=>{
     // A question left open must not send its action after the lock goes on.
     if(on&&$('confirmAction').open)$('confirmAction').close();
     draw();
-    notify(on?'Game buttons locked in every window':'Game buttons unlocked');
+    notify(on?remote?'Game buttons locked on this device':'Game buttons locked in every window':'Game buttons unlocked');
   }
   // Called right before an action. Says why nothing happened.
   function stop(){

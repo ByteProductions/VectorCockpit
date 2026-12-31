@@ -58,7 +58,7 @@ internal static class DeviceChecks
         var stranger=await web.GetStringAsync(url+"/");
         Verify(stranger.Contains("Connect this device")&&!stranger.Contains("<script")&&!stranger.Contains(code)&&
             await Get("/events")==HttpStatusCode.Unauthorized&&await Get("/cockpit.js")==HttpStatusCode.Unauthorized,"shows a stranger only the code box");
-        Verify((await web.GetStringAsync(url+"/pair/"+code)).Contains("cannot press ship buttons")&&await Pair(web,url,"AAAAAAAA")==null&&
+        Verify((await web.GetStringAsync(url+"/pair/"+code)).Contains("can press ship buttons")&&await Pair(web,url,"AAAAAAAA")==null&&
             !(await web.GetStringAsync(url+"/pair/%22%3E%3Cb%3E")).Contains("<b>"),"opening the link does not connect, a wrong code is refused and nothing is echoed");
         using(var other=await web.SendAsync(Ask(HttpMethod.Post,url+"/pair",code:code,origin:"http://example.test")))
             Verify(other.StatusCode==HttpStatusCode.Forbidden,"refuses a code sent from another site");
@@ -85,34 +85,59 @@ internal static class DeviceChecks
         screen.ShowCode(false);
         Verify(await Get("/cockpit.js",cookie)==HttpStatusCode.OK&&await Get("/../GUIDE.md",cookie)!=HttpStatusCode.OK&&await Get("/%2e%2e/GUIDE.md",cookie)==HttpStatusCode.NotFound&&
             await Get("/index.html",cookie)==HttpStatusCode.NotFound&&await Get("/telemetry.dpapi",cookie)==HttpStatusCode.NotFound,"serves only its own page files");
-        using(var clip=await web.SendAsync(Ask(HttpMethod.Get,url+"/voice/female/pullup.mp3",cookie)))
-            Verify(clip.StatusCode==HttpStatusCode.OK&&clip.Content.Headers.ContentType?.MediaType=="audio/mpeg"&&(await clip.Content.ReadAsByteArrayAsync()).Length>4000,"sends voice clips to a connected device");
-        Verify(await Get("/voice/male/pullup.mp3")==HttpStatusCode.Unauthorized&&await Get("/voice/other/pullup.mp3",cookie)==HttpStatusCode.NotFound&&
-            (await Raw(screen.Address!,$"GET /voice/female/../../index.html HTTP/1.1\r\nHost: {screen.Address}\r\nCookie: {cookie}\r\n\r\n")).Contains("404")&&await Get("/voice/LICENSE.txt",cookie)==HttpStatusCode.NotFound,"keeps voice clips from strangers and serves nothing else beside them");
-        Verify(page.Contains("media-src blob:")&&!page.Contains("media-src 'self'"),"lets a device play only clips it has loaded");
+        Verify(await Get("/voice/female/pullup.mp3",cookie)==HttpStatusCode.NotFound&&await Get("/voice/male/pullup.mp3",cookie)==HttpStatusCode.NotFound&&await Get("/voice/LICENSE.txt",cookie)==HttpStatusCode.NotFound,"sends no voice clips to a device");
+        Verify(page.Contains("default-src 'none'")&&!page.Contains("media-src"),"a device page is not allowed to play sound");
+        Verify(!page.Contains("soundButton")&&(await (await web.SendAsync(Ask(HttpMethod.Get,url+"/remote.css",cookie))).Content.ReadAsStringAsync()).Contains(".remote #settings :is(label:has(#voice),#voiceRow,label:has(#name)){display:none!important}"),"a device shows no sound controls");
         var own=screen.Address!;
         Verify((await Raw(own,$"GET /../GUIDE.md HTTP/1.1\r\nHost: {own}\r\nCookie: {cookie}\r\n\r\n")).Contains("404")&&
             (await Raw(own,$"GET / HTTP/1.1\r\nHost: evil.test\r\nCookie: {cookie}\r\n\r\n")).Contains("421")&&
             (await Raw(own,$"GET / HTTP/1.1\r\nHost: {own}\r\nHost: {own}\r\n\r\n")).Contains("400")&&
             (await Raw(own,$"POST /pair HTTP/1.1\r\nHost: {own}\r\nContent-Length: 99999\r\n\r\n")).Contains("400"),"refuses other host names, repeated headers and large requests");
-        foreach(var path in new[]{"/","/tap","/events"})
+        foreach(var path in new[]{"/","/events","/cockpit.js"})
             using(var command=await web.SendAsync(Ask(HttpMethod.Post,url+path,cookie,"x",url)))
                 Verify(command.StatusCode==HttpStatusCode.MethodNotAllowed,"has no command route at "+path);
+        var pressed=new List<string>();
+        screen.Pressed+=p=>{lock(pressed)pressed.Add(p.Connection+" "+p.Name+" "+p.Hold+" "+p.Suit);};
+        const string lights="{\"connection\":5,\"name\":\"v_lights\",\"hold\":0,\"suit\":false}";
+        async Task<HttpStatusCode> Press(string? key,string body=lights,string? origin="self",string type="application/json"){
+            using var r=Ask(HttpMethod.Post,url+"/tap",key,origin:origin=="self"?url:origin);
+            r.Content=new StringContent(body,Encoding.UTF8,type);
+            using var done=await web.SendAsync(r);return done.StatusCode;
+        }
+        Verify(await Press(cookie)==HttpStatusCode.Conflict,"takes no press before the game is connected");
 
         screen.Source("Live",5);
         using var answer=await web.SendAsync(Ask(HttpMethod.Get,url+"/events",cookie),HttpCompletionOption.ResponseHeadersRead);
         using var feed=new StreamReader(await answer.Content.ReadAsStreamAsync());
         Verify(await Hear(feed,"\"mode\":\"Live\"") is not null,"sends the current source first");
-        screen.Publish("{\"connection\":5,\"payload\":{\"type\":\"actions\",\"actions\":[\"v_secret\"]}}",5);
+        screen.Publish("{\"connection\":5,\"payload\":{\"type\":\"points\",\"points\":[\"private\"]}}",5);
+        screen.Publish("{\"connection\":4,\"payload\":{\"type\":\"actions\",\"actions\":[\"v_old\"]}}",4);
+        screen.Publish("{\"connection\":5,\"payload\":{\"type\":\"actions\",\"actions\":[\"v_lights\"]}}",5);
+        Verify((await Hear(feed,"payload"))?.Contains("v_lights")==true,"sends the current action list and nothing private");
         screen.Publish("{\"connection\":4,\"payload\":{\"type\":\"frame\",\"data\":{\"old\":1}}}",4);
         screen.Publish("{\"connection\":5,\"payload\":{\"type\":\"frame\",\"data\":{\"speed\":41}}}",5);
         var heard=await Hear(feed,"payload");
-        Verify(heard?.Contains("\"speed\":41")==true&&!heard.Contains("v_secret"),"forwards current readings and no command list");
+        Verify(heard?.Contains("\"speed\":41")==true&&!heard.Contains("v_lights"),"forwards current readings without repeating the action list");
+        Verify(await Press(null)==HttpStatusCode.Unauthorized&&await Press("vector="+new string('A',64))==HttpStatusCode.Unauthorized,"takes no press from a device that is not connected");
+        Verify(await Press(cookie,origin:"http://example.test")==HttpStatusCode.Forbidden&&await Press(cookie,origin:null)==HttpStatusCode.Forbidden&&await Press(cookie,type:"text/plain")==HttpStatusCode.UnsupportedMediaType,"takes no press from another site");
+        Verify(await Press(cookie,"nonsense")==HttpStatusCode.BadRequest&&await Press(cookie,"[]")==HttpStatusCode.BadRequest&&await Press(cookie,"{\"connection\":5,\"name\":\"<b>\"}")==HttpStatusCode.BadRequest&&
+            await Press(cookie,"{\"connection\":5,\"name\":7}")==HttpStatusCode.BadRequest&&await Press(cookie,"{\"connection\":5,\"name\":\"v_lights\",\"hold\":-1}")==HttpStatusCode.BadRequest&&await Press(cookie,"{\"connection\":5,\"name\":\"v_lights\",\"hold\":10001}")==HttpStatusCode.BadRequest,"refuses a damaged press");
+        Verify(await Press(cookie,lights.Replace(":5",":4"))==HttpStatusCode.Conflict&&pressed.Count==0,"refuses a press meant for an earlier connection");
+        Verify(await Press(cookie)==HttpStatusCode.NoContent&&pressed.Count==1&&pressed[0]=="5 v_lights 0 False","passes on one press once");
+        screen.Publish("{\"connection\":5,\"payload\":{\"type\":\"notice\",\"message\":\"v_lights Ok\"}}",5);
+        Verify(await Hear(feed,"v_lights Ok") is not null,"tells the device what the game answered");
+        using(var late=await web.SendAsync(Ask(HttpMethod.Get,url+"/events",cookie),HttpCompletionOption.ResponseHeadersRead))
+        using(var second=new StreamReader(await late.Content.ReadAsStreamAsync())){
+            var list=await Hear(second,"payload");
+            var after=await Hear(second,"payload");
+            Verify(list?.Contains("\"actions\"")==true&&after?.Contains("\"frame\"")==true,"a device that joins later gets the action list and no old answers");
+        }
         Verify(Status().GetProperty("devices")[0].GetProperty("online").GetBoolean(),"lists the device as connected");
         screen.Source("Offline",6);
         Verify(await Hear(feed,"\"mode\":\"Offline\"") is not null,"passes on a lost game connection");
+        Verify(await Press(cookie)==HttpStatusCode.Conflict&&pressed.Count==1,"takes no press after the game connection is lost");
         screen.Remove(Status().GetProperty("devices")[0].GetProperty("id").GetString()!);
-        Verify(await Hear(feed,"never sent") is null&&await Get("/events",cookie)==HttpStatusCode.Unauthorized,"removing a device ends its feed at once");
+        Verify(await Hear(feed,"never sent") is null&&await Get("/events",cookie)==HttpStatusCode.Unauthorized&&await Press(cookie)==HttpStatusCode.Unauthorized&&pressed.Count==1,"removing a device ends its feed at once");
 
         screen.ShowCode(true);
         code=Status().GetProperty("code").GetString()!;
