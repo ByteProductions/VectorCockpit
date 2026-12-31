@@ -36,7 +36,7 @@ const settingsView=(()=>{
     $('textSize').value=textScale();
     $('clockStyle').value=halfDay()?'12':'24';
     for(const k of ['voice','restoreWindows'])$(k).checked=config[k]===true;
-    for(const k of ['largeAlerts','lowAltitude','updates'])$(k).checked=config[k]!==false;
+    for(const k of ['largeAlerts','lowAltitude','boostAlerts','updates'])$(k).checked=config[k]!==false;
     for(const k of ['name','font','accent','base'])$(k).value=config[k];
     $('brandColors').checked=config.brandColors!==false;
     brandRow();
@@ -84,7 +84,7 @@ const settingsView=(()=>{
       config[k]=$(k).value.trim()||defaults[k];
       $(k).value=config[k];save();
     };
-    for(const k of ['voice','restoreWindows','largeAlerts','lowAltitude','updates'])$(k).onchange=()=>{
+    for(const k of ['voice','restoreWindows','largeAlerts','lowAltitude','boostAlerts','updates'])$(k).onchange=()=>{
       config[k]=$(k).checked;
       if(k==='voice'&&!config.voice)send('voice',{cue:'stop'});
       save();tick();

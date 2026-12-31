@@ -285,10 +285,11 @@ function needsConfirmation(name,review){
 }
 function requestCommand(name,review=false,hold=0,suit=false){
   if(editing||!(actions.includes(name)||fallbackKey(name))||blocked(name))return;
+  if(tapLock.stop())return;
   if(hold&&!canHold(name)){notify('This action cannot be held on this connection.');return}
   const atConnection=connection;
   const execute=()=>{
-    if(atConnection!==connection||editing||!(actions.includes(name)||fallbackKey(name))||blocked(name))return;
+    if(atConnection!==connection||editing||tapLock.on()||!(actions.includes(name)||fallbackKey(name))||blocked(name))return;
     if(mode==='Live'){
       if(name===controlNames.locks)startLockCheck();
       send('tap',{name,hold,suit});

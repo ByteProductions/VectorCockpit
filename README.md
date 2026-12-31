@@ -45,7 +45,7 @@ Leave **Enable game buttons** unchecked for read-only use. To send commands, ena
 
 ## Features
 
-Vector Cockpit uses the official Star Citizen SDK to bring live readings to your second screen. Move, resize or hide panels across **16 screens**, then save a control layout for each ship you fly.
+Vector Cockpit uses the official Star Citizen SDK to bring live readings to your second screen. Move, resize or hide panels across **17 screens**, then save a control layout for each ship you fly.
 
 ### Flight
 
@@ -53,7 +53,7 @@ Vector Cockpit uses the official Star Citizen SDK to bring live readings to your
 - **Your ship's colors** — Ship screens take a color from the maker of the ship you are in. Pick your own color for each brand or [turn it off](GUIDE.md#make-it-yours).
 - **On approach** — Call ATC, toggle VTOL and lower the gear when those commands are available. Open **Landing** to see radar height and descent rate together.
 - **Before a jump** — See the target, spool and calibration as the drive aligns. Two rings around the ship fill as it gets ready.
-- **After touchdown** — Tap **Service** to check repair, restock and fuel needs. Confirm ammunition and missile counts in game.
+- **After touchdown** — Tap **Service** to check repair, restock and fuel needs. Confirm ammunition and missile counts in game. Call ATC to leave and you are reminded of anything still due.
 
 ![Flight HUD in a simulated quantum jump at 16,800 km/s with distance and time to Hurston](docs/vector-quantum-jump.png)
 
@@ -109,6 +109,10 @@ In this example, the rock needs **131%** of the Helix I's available power. Addin
 ## About Vector Cockpit
 
 [ByteProductions](https://github.com/ByteProductions) builds Vector Cockpit as a free, independent Star Citizen companion. We use OpenAI Codex and Anthropic's Claude to help write and test the code.
+
+**Open source.** The goal is a dashboard the community can learn from, change and share. Our code is [open source](LICENSE), so fork it, build your own version or send an improvement back. The CIG SDK it uses keeps its own terms, described under License below.
+
+**Thanks.** Vector Cockpit was inspired by [Spooner Systems](https://systems.citizenspooner.com/), a great Star Citizen dashboard by CitizenSpooner. Give it a try too. Vector Cockpit is a separate project with its own code and artwork, and it isn't affiliated with Spooner Systems.
 
 Ship diagrams and mining calculations are approximate. Available data and commands vary by ship, seat and game patch. In the Windows app, open **Actions → Inspect game** to see what your session exposes.
 

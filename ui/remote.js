@@ -55,7 +55,7 @@ window.vectorRemote=(()=>{
   // Planner tabs keep their entries on the PC, so they are left out here.
   function layout(config){
     config.pages=config.pages.filter(p=>screens.includes(p.id));
-    for(const p of config.pages)p.items=p.items.filter(i=>!['refinery','action'].includes(i.kind));
+    for(const p of config.pages)p.items=p.items.filter(i=>!['refinery','action','deck','favorites'].includes(i.kind));
     // Mining gives the space of its missing planner to the other two panels.
     const pair=config.pages.find(p=>p.id==='mining')?.items;
     if(pair?.length===2)pair.forEach((p,i)=>{p.x=1+6*i;p.w=6});

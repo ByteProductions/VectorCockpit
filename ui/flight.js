@@ -16,7 +16,7 @@ const quantumField='<svg class="quantumField" aria-hidden="true" viewBox="-320 -
 const missileLimit=60000;
 function flightMonitor(){
   let last, warning, nextSpeech=0;
-  let trip, arrival, cut, shieldsLost=false, since=0, launched=false, low='', lit=null;
+  let trip, arrival, cut, shieldsLost=false, since=0, launched=false, low='', lit=null, charge=null;
   const changes=new Map(), spoken=new Map(), bursts=new Map();
   function reset(){
     last=warning=null;changes.clear();spoken.clear();bursts.clear();nextSpeech=0;
@@ -39,7 +39,19 @@ function flightMonitor(){
     const hold=kind=>low===kind||low==='pullup'?1.1:1;
     const flying=config.lowAltitude!==false&&s.landed==='Off'&&s.travel!=='Traveling'&&Number.isFinite(s.radar)&&s.radar>=0;
     const left=flying&&s.climb<-20/hold('terrain')?s.radar/-s.climb:Infinity;
-    return left<5*hold('pullup')?'pullup':left<10*hold('terrain')?'terrain':'';
+    // With the gear down the descent is a landing, so only Pull up still speaks.
+    const landing=['Deployed','Deploying'].includes(s.gear);
+    return left<5*hold('pullup')?'pullup':!landing&&left<10*hold('terrain')?'terrain':'';
+  }
+  // Some ships report an empty boost reserve they never fill, so a real charge has to be seen first.
+  // Like the missile light, this outlives a reset. A new ship starts over.
+  function draining(s){
+    if(charge?.ship!==s.ship)charge={ship:s.ship,seen:false,level:''};
+    const ready=config.boostAlerts!==false&&s.landed!=='On'&&s.power!=='Off'&&s.engines!=='Off'&&Number.isFinite(s.boost);
+    if(ready&&s.boost>=30)charge.seen=true;
+    charge.level=!ready||!charge.seen?'':
+      s.boostLocked||s.boost<=(charge.level==='boostout'?5:1)?'boostout':s.boost<(charge.level?30:25)?'boostlow':'';
+    return charge.level;
   }
   const jumpLog=s=>s.journal?.status==='Local log'?s.journal.flights.find(e=>e.label==='Jump cut short'):null;
   const stampOf=e=>e?e.time+e.value:'';
@@ -84,7 +96,7 @@ function flightMonitor(){
   }
   function announce(previous,now){
     if(warning&&warning[0]!==previous?.[0])since=now;
-    if(!warning||warning[0]===previous?.[0]||now<nextSpeech&&!['incoming','pullup','jump'].includes(warning[0]))return;
+    if(!warning||warning[0]===previous?.[0]||now<nextSpeech&&!['incoming','pullup','jump','boostout'].includes(warning[0]))return;
     const cue=warning[0];
     if(now<(spoken.get(cue)??0))return;
     spoken.set(cue,now+12000);
@@ -131,11 +143,13 @@ function flightMonitor(){
     // Once launched, it stays incoming until the light leaves major, even if the flashing stops.
     launched=missile===2&&(launched||s.alerts[9]===5);
     low=sinking(s);
+    const boost=draining(s);
     const previous=warning;
     warning=missile?[launched?'incoming':'missile',launched?'Incoming missile':'Missile lock',missile]:low==='pullup'?['pullup','Pull up',2]:(
       s.hull!=null&&s.hull<=25?['hull','Hull critical',2]:broken(s,now)||(
       shieldsLost?['shields','Shields down',2]:suffocating(s)||(
-      low?['terrain','Terrain',1]:hit?['hit','Projectile hit',hit]:prox?['proximity','Proximity',prox]:light?['light','Missile light still on',1]:null)));
+      low?['terrain','Terrain',1]:hit?['hit','Projectile hit',hit]:prox?['proximity','Proximity',prox]:
+      boost?[boost,boost==='boostout'?'Boost depleted':'Boost low',1]:light?['light','Missile light still on',1]:null)));
     last={id,craft,at:now,faces,hull:s.hull,powered,travel:s.travel};
     return announce(previous,now);
   }
@@ -226,6 +240,11 @@ function landingMonitor(){
     const phase=demo?'Demo':last.stable?'Landed':last.landed==='On'?'Checking landing':last.landed==='Off'?'In flight':'Seat active';
     return {rows,count,phase,limit,reminder:!demo&&last.stable?count:0};
   }
+  // What to finish before leaving. Empty in flight and when nothing is due.
+  function leaving(){
+    const info=summary();
+    return info?.reminder?[...new Set(info.rows.filter(r=>r.reason).map(r=>r.reason==='Restock'?'Restock':r.label))].join(', '):'';
+  }
   function display(info=summary()){
     if(!info)return empty('Waiting for seated ship telemetry');
     const {rows,count,phase,limit}=info;
@@ -270,9 +289,14 @@ function landingMonitor(){
     };
     $('serviceFloat').onclick=()=>{$('serviceDialog').close();openInstrument('service')};
   }
-  return {reset,sample,expire,readings,countServices,summary,display,update,init};
+  return {reset,sample,expire,readings,countServices,summary,leaving,display,update,init};
 }
 const service=landingMonitor();
+// The dashboard only knows about calls made with its own buttons, so the reminder rides on the game's answer.
+function departNotice(message){
+  const due=message===controlNames.atc+' • Ok'?service.leaving():'';
+  return due?message+' · Before you go: '+due:message;
+}
 
 function landingPanel(){
   if(!service.summary())return empty('Waiting for seated ship telemetry');

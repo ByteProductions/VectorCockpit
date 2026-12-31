@@ -41,10 +41,10 @@ let config = remote?remote.layout(readLayout()):readLayout();
 config.auto ??= true;
 let page = config.pages.find(p=>!p.hidden), editing=false, data=demo, mode='Demo', actions=[], message='';
 let timer, connection=0, savedLink=false, retryTimer, retryableLink=false;
-function notify(s) {
+function notify(s,time=3200) {
   $('toast').textContent=s;
   clearTimeout(timer);
-  timer=setTimeout(()=>$('toast').textContent='',3200);
+  timer=setTimeout(()=>$('toast').textContent='',time);
 }
 function save(){
   if(editing&&['flight','ground'].includes(page.id))page.vector=false;
@@ -171,6 +171,8 @@ function refresh(afterTap=false){
   service.update();
   suitHud.journal();
   wheels.update();
+  tapLock.draw();
+  contractDrawer.draw();
   flightStrip();
   for(const card of $('grid').querySelectorAll('article')){
     const p=vector.items()[card.dataset.index];
@@ -488,6 +490,7 @@ function retrySaved(){
     connection=envelope.connection;
     return;
   }
+  if(envelope.type==='top'){windowTop.receive(envelope.value);return}
   if(envelope.type==='devices'){deviceScreen.receive(envelope);return}
   if(envelope.type==='instrument'&&!pinned){openInstrument(envelope.display);return}
   if(envelope.type==='update'){showUpdate(envelope);return}
@@ -548,7 +551,11 @@ function retrySaved(){
     setSource('Offline',m.message);
     if(retry)retryTimer=setTimeout(retrySaved,10000);else notify(m.message);
   }
-  if(m.type==='notice')notify(lockNotice(m.message));
+  if(m.type==='notice'){
+    const text=departNotice(m.message),leaving=text!==m.message;
+    notify(lockNotice(text),leaving?9000:undefined);
+    if(leaving&&!pinned&&config.voice===true)send('voice',{cue:'service'});
+  }
 });
 function tick(){
   flightHud.draw(performance.now());
@@ -583,6 +590,10 @@ flightKeys.init();
 initControls();
 suitHud.init();
 wheels.init();
+deck.init();
+tapLock.init();
+contractDrawer.init();
+windowTop.init();
 settingsView.init();
 deviceScreen.init();
 tick();setInterval(tick,1000);

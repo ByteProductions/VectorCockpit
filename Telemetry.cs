@@ -237,7 +237,7 @@ public sealed class Telemetry : IDisposable
             radar = Num(i?.RadarAltitude), heading = v?.Type==VehicleType.Spaceship && i?.HasAltitude!=true ? null : Num(i?.Heading), climb = Num(i?.VerticalSpeedIndicator),
             gforce = Num(i?.GMeter?.Current), hydrogen, quantum,
             lastFuel = new { hydrogen=hydrogen==null ? lastHydrogen : null, quantum=quantum==null ? lastQuantum : null },
-            boost = Ratio(i?.Boost?.Reserves), boosting=i?.Boost?.Engaged==true,
+            boost = Ratio(i?.Boost?.Reserves), boosting=i?.Boost?.Engaged==true, boostLocked=i?.Boost?.Critical==true,
             thrust = Num(i?.Boost?.Output),
             gear = f?.State?.HasGear == true ? f.State.Gear.ToString() : null,
             vtol = f?.State?.HasVtol == true ? f.State.Vtol.ToString() : null,

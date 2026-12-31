@@ -48,6 +48,7 @@ public sealed class Cockpit : Window
     private readonly string? tab;
     private readonly string? testProfile;
     private bool ready;
+    private bool onTop;
     private int generation;
     private string source = "Demo";
     public Cockpit(int port = 2942, string? testProfile = null, Cockpit? main = null, string? tab = null)
@@ -144,14 +145,17 @@ public sealed class Cockpit : Window
         view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(devices.Status()));
     }
 
+    internal static string? Phrase(string cue)=>cue switch {
+        "incoming"=>"Incoming missile", "missile"=>"Missile lock", "hull"=>"Hull critical",
+        "hit"=>"Projectile hit", "proximity"=>"Proximity",
+        "terrain"=>"Terrain", "pullup"=>"Pull up", "shields"=>"Shields down", "oxygen"=>"Oxygen low", "jump"=>"Quantum jump cut short", "boostlow"=>"Boost low", "boostout"=>"Boost depleted",
+        "service"=>"Check repair, fuel and restock before you leave", "stop"=>"", _=>null
+    };
+
     void Speak(string cue)
     {
         if(testProfile!=null||voiceFailed)return;
-        string? text=cue switch {
-            "incoming"=>"Incoming missile", "missile"=>"Missile lock", "hull"=>"Hull critical",
-            "hit"=>"Projectile hit", "proximity"=>"Proximity",
-            "terrain"=>"Terrain", "pullup"=>"Pull up", "shields"=>"Shields down", "oxygen"=>"Oxygen low", "jump"=>"Quantum jump cut short", "stop"=>"", _=>null
-        };
+        var text=Phrase(cue);
         if(text==null||speaker==null&&text.Length==0)return;
         try {
             speaker??=Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpVoice",true)!);
@@ -180,7 +184,27 @@ public sealed class Cockpit : Window
     void RememberPosition()
     {
         TrackPosition();
-        if(tab!=null&&normal!=null)layout.Remember(tab,normal with {Full=WindowStyle==WindowStyle.None});
+        if(tab!=null&&normal!=null)layout.Remember(tab,normal with {Full=WindowStyle==WindowStyle.None,Top=onTop});
+    }
+
+    // Changes the stacking order only. WPF does this without activating the window.
+    void KeepOnTop(bool value)
+    {
+        onTop=Topmost=value;
+        if(main==null){
+            layout.MainOnTop=value;
+            // A main window on top would otherwise cover its own pop-outs.
+            foreach(var child in panels.Values){
+                child.Topmost=value||child.onTop;
+                if(value)SetWindowPos(new WindowInteropHelper(child).Handle,-1,0,0,0,0,0x13); // Topmost, same place, no activation.
+                child.ReportTop();
+            }
+        }
+        ReportTop();
+    }
+    void ReportTop()
+    {
+        if(ready)view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new {type="top",value=Topmost}));
     }
 
     void PopOut(string id, string label)
@@ -212,7 +236,9 @@ public sealed class Cockpit : Window
             var b=pos.Fit(area,(int)panel.MinWidth,(int)panel.MinHeight);
             SetWindowPos(new WindowInteropHelper(panel).Handle,0,b.X,b.Y,b.Width,b.Height,0x14);
             if(display!=null&&pos.Full)panel.Fill(display);
+            panel.onTop=pos.Top;
         }
+        panel.Topmost=onTop||panel.onTop;
         panel.TrackPosition();
         panel.LocationChanged+=(_,_)=>panel.TrackPosition();
         panel.SizeChanged+=(_,_)=>panel.TrackPosition();
@@ -317,12 +343,13 @@ public sealed class Cockpit : Window
             main.view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new {type="instrument",display}));
             return;
         }
-        if(main!=null && kind is not ("startup" or "tap" or "inspect" or "fill" or "close" or "lock"))return;
+        if(main!=null && kind is not ("startup" or "tap" or "inspect" or "fill" or "top" or "close" or "lock"))return;
         switch (kind)
         {
             case "startup":
                 ready=true;
-                if(main==null)LinkStatus(startup:true);else SyncPanel();
+                if(main==null){LinkStatus(startup:true);KeepOnTop(layout.MainOnTop);}
+                else {SyncPanel();ReportTop();}
                 break;
             case "popout": PopOut(m.GetProperty("id").GetString()??"",m.GetProperty("label").GetString()??""); break;
             case "restore" when !restored:
@@ -359,6 +386,7 @@ public sealed class Cockpit : Window
                 break;
             case "inspect" when root.session != null: await root.session.InspectAsync(); break;
             case "fill": Fill(Screen.FromHandle(new WindowInteropHelper(this).Handle)); break;
+            case "top": KeepOnTop(m.GetProperty("value").GetBoolean()); break;
             case "close": Close(); break;
             case "lock":
                 SetTapProtection(m.GetProperty("value").GetBoolean());

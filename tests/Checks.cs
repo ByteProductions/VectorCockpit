@@ -109,7 +109,7 @@ class Game : GameTelemetryService.GameTelemetryServiceBase
                         i.VerticalSpeedIndicator=-6.5f;
                         ship.Flight.State.Gear=VehicleComponentDeploymentState.Retracted;
                     }
-                    i.Boost=new(){Output=Maneuver==2?.75f:0};
+                    i.Boost=new(){Output=Maneuver==2?.75f:0,Critical=Maneuver==2};
                 }
             }
             if(RoverStation is string station){
@@ -371,6 +371,24 @@ class Checks
         await web.ExecuteScriptAsync("localStorage.setItem(displayGroups.key,JSON.stringify([{id:'group:1',displays:['fuel','landing']}]));send('popout',{id:'group:1',label:'Group 1'})");
         for(int i=0;i<80&&app.Windows.Count<4;i++)await Task.Delay(100);
         await Task.Delay(700);
+        bool OnTop(Cockpit w)=>(GetWindowLongW(new System.Windows.Interop.WindowInteropHelper(w).Handle,-20)&8)!=0;
+        async Task Top(CoreWebView2 page,bool value,Func<bool> done,string name){
+            await page.ExecuteScriptAsync("send('top',{value:"+(value?"true":"false")+"})");
+            for(int i=0;i<40;i++){
+                if(done()&&await page.ExecuteScriptAsync("$('onTop').getAttribute('aria-pressed')==='"+(value?"true":"false")+"'")=="true"){Console.WriteLine("PASS "+name);return;}
+                await Task.Delay(50);
+            }
+            throw new Exception(name+" failed");
+        }
+        if(OnTop(window)||OnTop(child)||OnTop(power))throw new Exception("Windows start on top");
+        var childPage=((WebView2CompositionControl)child.Content).CoreWebView2;
+        for(int i=0;i<80&&await childPage.ExecuteScriptAsync("typeof pinned!=='undefined'&&pinned==='mfd'")!="true";i++)await Task.Delay(100);
+        await Top(childPage,true,()=>OnTop(child)&&!OnTop(window)&&!OnTop(power),"one pop-out stays on top by itself");
+        await CheckFocus(child,true,"a window on top keeps game focus");
+        await Top(web,true,()=>OnTop(window)&&OnTop(child)&&OnTop(power),"a main window on top keeps its pop-outs above it");
+        await CheckFocus(window,true,"the main window on top keeps game focus");
+        await Top(web,false,()=>!OnTop(window)&&OnTop(child)&&!OnTop(power),"pop-outs return to their own choice");
+        await Top(web,true,()=>OnTop(window)&&OnTop(power),"main window on top again");
         var count=Game.Taps;
         window.Close();
         var saved=new PanelLayout(profile);
@@ -378,6 +396,13 @@ class Checks
             throw new Exception("Window list at shutdown");
         if(!saved.WasOpen("group:1"))throw new Exception("Display group missing at shutdown");
         if(!saved.WasOpen("instrument:systems"))throw new Exception("Detached power missing at shutdown");
+        if(!saved.MainOnTop||!saved.Get("mfd")!.Top||saved.Get("group:1")!.Top)throw new Exception("Window on top choice at shutdown");
+        var older=Path.Combine(profile,"older");
+        Directory.CreateDirectory(older);
+        File.WriteAllText(Path.Combine(older,"panels.json"),"{\"Positions\":{\"mfd\":{\"Display\":\"d\",\"X\":1,\"Y\":2,\"Width\":950,\"Height\":401,\"Full\":false}},\"Open\":[\"mfd\"]}");
+        var previous=new PanelLayout(older);
+        if(previous.MainOnTop||previous.Get("mfd") is not {Width:950,Top:false}||!previous.WasOpen("mfd"))throw new Exception("Window positions from an older version");
+        Console.WriteLine("PASS older window positions load with on top off");
         var placement=new PanelPosition("dummy",9000,-20,1100,510,false).Fit(new(-1920,0,1920,1080));
         if(placement.X!=-1100||placement.Y!=0)throw new Exception("Placement outside display");
         Console.WriteLine("PASS pop-out persistence and placement on negative displays");
@@ -399,6 +424,8 @@ class Checks
                 if(Math.Abs(panel.Width-950)>2||Math.Abs(panel.Height-401)>2||Game.Taps!=count)
                     throw new Exception($"Restored geometry or unexpected command {panel.Width} x {panel.Height}");
                 await CheckFocus(panel,true,"restored MFD tap protection");
+                if(!OnTop(second)||!OnTop(panel)||!OnTop(solo))throw new Exception("Window on top choice not restored");
+                Console.WriteLine("PASS window on top is restored at launch");
                 Console.WriteLine("PASS opted-in MFD restores size and reconnects with no taps");
                 second.Close();
                 return;
@@ -482,6 +509,7 @@ class Checks
         Pointer(0x247,buttonPoint);
         await Assert("followShip && hudTaps.length===3","new touch works after cancellation");
         input.Guard=null;
+        await FeatureChecks.Run(Js,Assert,selector=>Tap(selector));
         await CheckUpdates();
         await Assert("(()=>{const q=qrCells('http://192.168.100.100:2943/pair/ABCD2345');let n=2166136261;for(const c of q.flat().join(''))n=Math.imul(n^c.charCodeAt(0),16777619)>>>0;return q.length===29&&n===2877747159})()","scan code matches the reference encoder");
         await Assert("$('updateInfo').textContent==='Version 1.3.0'","settings show this build's version");
@@ -949,14 +977,14 @@ class Checks
             ""","one Restock for both empty countermeasures, no invented ammo or missile alerts");
         await Tap("#auto");
         await Assert("config.auto===false","manual mode selectable");
-        await Assert("config.pages.length===16 && $('tabs').children.length===16","expanded cockpit pages");
+        await Assert("config.pages.length===17 && $('tabs').children.length===17","expanded cockpit pages");
         Console.WriteLine(await Js("[innerWidth,innerHeight,devicePixelRatio]"));
         using(var file=File.Create(Path.Combine(AppContext.BaseDirectory,"preview.png")))
             await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
         await Assert("[...document.querySelectorAll('article')].every(a=>a.scrollHeight<=a.clientHeight+1)","panel heights");
         await Assert("$('tabs').querySelectorAll('[aria-haspopup]').length===1&&!$('browse')","screen name replaces the Screens button");
         await Tap("#tabs .active");
-        await Assert("$('choices').children.length===16","touch screen picker");
+        await Assert("$('choices').children.length===17","touch screen picker");
         await Js("$('chooser').close();$('tabs').children[3].click()");
         await Assert("page.id==='mfd'&&!$('chooser').open&&$('tabs').querySelector('.active').textContent==='MFD'","another tab still switches directly");
         const string inView="(()=>{const s=$('tabs').getBoundingClientRect(),a=$('tabs').querySelector('.active').getBoundingClientRect();return Math.abs(s.left-a.left)<2&&Math.abs(s.right-a.right)<2})()";
@@ -1681,6 +1709,7 @@ class Checks
             ""","steady dive holds its flight path angle, vertical landings stay near level");
         Game.Maneuver=2;
         await Assert("data.thrust===.75&&motion.pitch>.1&&document.querySelector('.speedLines').style.display==='inline'&&document.querySelector('.airframe polygon')","climbing turn responds to streamed thrust and speed");
+        await Assert("data.boostLocked===true","a boost lockout reaches the dashboard");
         await Js("selectPage(config.pages.find(p=>p.id==='mfd'));chooseInstrument(page.items[0]);$('instruments').children[mfdPages.indexOf('defence')].click()");
         await Assert("document.querySelector('.statusScope .airframe polygon')&&motion.pitch>.1&&motion.bank>.05","MFD shows live maneuver");
         await Js("chooseInstrument(page.items[0]);$('instruments').children[mfdPages.indexOf('gunnery')].click();selectPage(config.pages.find(p=>p.id==='flight'))");
@@ -1882,7 +1911,9 @@ class Checks
         Game.AtcAvailable=true;
         await Js("send('inspect')");
         await Assert("document.querySelector('.vectorFlight .flight button[data-control=atc]')?.textContent==='Call ATC' && document.querySelector('.flight [data-control=ready]')","Vector shows Call ATC alongside Flight Ready");
+        await Assert("service.summary()?.reminder>0","the landing counts as settled with a repair due");
         await Toggle(".flight [data-control=atc]","v_atc_request");
+        await Assert("$('toast').textContent.includes('Before you go: Repair')","a live ATC call on the ground reminds about repairs");
         await Tap("#layout");
         await Assert("document.querySelector('.flight button[data-control=atc]')?.textContent==='Call ATC' && document.querySelector('.flight [data-control=ready]')","Grid shows Call ATC alongside Flight Ready");
         int beforeWheel=Game.Taps;
@@ -1894,6 +1925,36 @@ class Checks
         await Toggle("[data-wheel=atc]","v_atc_request");
         await Tap("#shipWheel [data-close]");
         await Assert("!$('shipWheel').open&&!$('wheelButton')","ship wheel closes and needs no header button");
+        await Tap("#tapLock");
+        await Assert("tapLock.on()&&$('tapLock').textContent.trim()==='Locked'&&document.body.classList.contains('tapLocked')&&!!document.querySelector('.flight button[data-control=atc]')","one tap locks the game buttons");
+        int beforeLock=Game.Taps;
+        await Tap(".flight [data-control=atc]");
+        await Assert("$('toast').textContent.includes('Buttons are locked')","a locked button explains itself");
+        await Tap(".vehicle .shipTap");
+        await Assert("!$('shipWheel').open","the ship wheel stays closed while locked");
+        await Js("requestCommand('v_lights')");
+        await Tap("#tapLock");
+        await Assert("tapLock.on()","a short tap does not unlock");
+        await Task.Delay(300);
+        if(Game.Taps!=beforeLock)throw new Exception("A locked button sent an action");
+        await Tap("#drawerButton");
+        await Assert("!$('contractDrawer').hidden&&page.id==='flight'&&$('contractDrawer').getBoundingClientRect().right<=innerWidth&&$('drawerBody').textContent.trim().length>10&&!document.querySelector('dialog[open]')","contracts open beside Flight, also while locked");
+        await Js("selectPage(config.pages.find(p=>p.id==='contracts'))");
+        await Assert("$('contractDrawer').hidden&&$('drawerButton').hidden","the Contracts screen needs no drawer");
+        await Js("selectPage(config.pages.find(p=>p.id==='flight'))");
+        await Assert("!$('contractDrawer').hidden","the drawer comes back on the next screen");
+        await Tap("#drawerClose");
+        await Assert("$('contractDrawer').hidden&&$('drawerButton').getAttribute('aria-expanded')==='false'","contracts drawer closes");
+        web.Reload();
+        await Assert("mode==='Live'&&actions.length&&tapLock.on()&&!$('tapLock').hidden","the lock survives a restart");
+        var padlock=await web.ExecuteScriptAsync("(()=>{const {x,y,width,height}=$('tapLock').getBoundingClientRect();return {x:x+width/2,y:y+height/2}})()");
+        await web.CallDevToolsProtocolMethodAsync("Input.dispatchTouchEvent","{\"type\":\"touchStart\",\"touchPoints\":["+padlock+"]}");
+        await Task.Delay(950);
+        await web.CallDevToolsProtocolMethodAsync("Input.dispatchTouchEvent","{\"type\":\"touchEnd\",\"touchPoints\":[]}");
+        await Task.Delay(200);
+        await Assert("!tapLock.on()&&!document.body.classList.contains('tapLocked')","holding the padlock unlocks and lifting does not lock again");
+        await Js("selectPage(config.pages.find(p=>p.id==='flight'))");
+        await Toggle("[data-control=lights]","v_lights");
         await Js("window.keptActions=actions;actions=[];refresh(true)");
         await Tap(".vehicle .shipTap");
         await Assert("!$('shipWheel').open&&$('toast').textContent.includes('Game buttons are off')","tapping the ship explains read-only mode");
