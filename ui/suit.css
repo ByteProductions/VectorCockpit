@@ -84,6 +84,8 @@
 .shipTap{cursor:pointer;outline:none}
 .shipTap circle{fill:transparent;stroke:none;pointer-events:all}
 .shipTap path{stroke:var(--a);stroke-width:1.6;opacity:.75;pointer-events:none}
+.shipTap text{fill:var(--ink);stroke:var(--bg);stroke-width:4;paint-order:stroke;font-size:13px;text-anchor:middle;text-transform:uppercase;pointer-events:none}
+.stacked .shipTap text{font-size:15px}
 .shipTap:active circle{fill:color-mix(in srgb,var(--a) 20%,transparent)}
 .shipTap:focus-visible path{stroke:var(--ink);stroke-width:3}
 #journalButton{color:var(--a)}

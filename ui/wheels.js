@@ -192,7 +192,6 @@ const emoteGroups=[
 ];
 const emoteItem=name=>({id:name,label:({emote_atease:'at ease'})[name]||name.slice(6).replaceAll('_',' '),
   icon:Object.hasOwn(emoteMarks,name.slice(6))?'<path d="'+emoteMarks[name.slice(6)]+'"/>':''});
-// The wheels and the Deck share these lists.
 const emoteActions={
   groups(){
     const names=suitHud.emotes(),known=new Set();

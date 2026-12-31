@@ -590,7 +590,6 @@ flightKeys.init();
 initControls();
 suitHud.init();
 wheels.init();
-deck.init();
 tapLock.init();
 contractDrawer.init();
 windowTop.init();

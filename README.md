@@ -45,7 +45,7 @@ Leave **Enable game buttons** unchecked for read-only use. To send commands, ena
 
 ## Features
 
-Vector Cockpit uses the official Star Citizen SDK to bring live readings to your second screen. Move, resize or hide panels across **17 screens**, then save a control layout for each ship you fly.
+Vector Cockpit uses the official Star Citizen SDK to bring live readings to your second screen. Move, resize or hide panels across **16 screens**, then save a control layout for each ship you fly.
 
 ### Flight
 

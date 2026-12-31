@@ -100,9 +100,23 @@ function initScreens(){
   new ResizeObserver(()=>$('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})).observe($('tabs'));
   $('auto').onclick=()=>{config.auto=!config.auto;previousContext=null;save();followContext()};
 }
+// The Deck screen was removed. Take it out of saved layouts and keep any panel the player added to it.
+function dropDeck(saved){
+  if(!saved?.pages?.some(p=>!p.hidden))return;
+  const gone=i=>['deck','favorites'].includes(i.kind);
+  for(const holder of [...saved.pages,...saved.shipControls||[]])
+    if(holder.items?.some(gone)){
+      holder.items=holder.items.filter(i=>!gone(i));
+      holder.emptied=!holder.items.length;
+    }
+  saved.pages=saved.pages.filter(p=>!(p.id==='deck'&&p.emptied));
+  for(const holder of [...saved.pages,...saved.shipControls||[]])delete holder.emptied;
+  if(saved.pages.length&&saved.pages.every(p=>p.hidden))saved.pages[0].hidden=false;
+}
 function readLayout(){
   try{
     const saved=JSON.parse(localStorage.getItem(key)??localStorage.getItem('edge-systems.layout.v2'));
+    dropDeck(saved);
     if(saved?.pages?.some(p=>!p.hidden)){
       if(saved.name==='EDGE SYSTEMS')saved.name=defaults.name;
       const recipes=saved.pages.find(p=>p.id==='blueprints');
@@ -110,9 +124,6 @@ function readLayout(){
       if(recipes&&JSON.stringify(recipes.items)===originalBlueprints)recipes.items=structuredClone(defaults.pages.find(p=>p.id==='blueprints').items);
       const controls=saved.pages.find(p=>p.id==='controls');
       if(controls&&!controls.items.length)controls.items=starterKeys();
-      // Layouts saved before the Deck existed gain it once. Hiding it keeps it in the list.
-      if(!saved.pages.some(p=>p.id==='deck'))
-        saved.pages.splice(controls?saved.pages.indexOf(controls):saved.pages.length,0,structuredClone(defaults.pages.find(p=>p.id==='deck')));
       return saved;
     }
     const old=JSON.parse(localStorage.getItem('edge-systems.layout.v1'));
@@ -199,7 +210,6 @@ function installScreens(){
     screen('social','Social',column('crew',1,7),column('position',8,5)),
     screen('org','Org',column('operations',1,7),column('crew',8,5)),
     screen('performance','Performance',column('timings',1),column('network',5),column('memory',9)),
-    screen('deck','Deck',column('favorites',1,5),column('deck',6,7)),
     controls];
 }
 const empty=text=>'<div class="empty">'+escapeText(text)+'</div>';

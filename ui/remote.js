@@ -3,7 +3,7 @@
 // The page has no desktop host. The one thing it can send is a press of a game button, which the PC checks and runs.
 document.documentElement.classList.add('remote');
 window.vectorRemote=(()=>{
-  const screens=['flight','foot','ground','mfd','systems','weapons','nav','deck','contracts','alerts','mining','performance'];
+  const screens=['flight','foot','ground','mfd','systems','weapons','nav','contracts','alerts','mining','performance'];
   let hear=()=>{}, feed, heard=0, down=false, checking=false;
   const lost=message=>{
     if(!down)hear({data:{type:'source',mode:'Offline',connection:-1,message}});

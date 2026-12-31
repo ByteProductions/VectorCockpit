@@ -156,7 +156,7 @@ function shieldScope(follow=false,diagram=null){
   const waves='<circle class="eventWave" data-event="lost" cx="160" cy="118" r="70"/><circle class="eventWave" data-event="arrival" cx="160" cy="118" r="70"/>';
   return '<svg class="scope" data-hull="'+escapeText(profile?.label)+'" viewBox="0 0 320 235" stroke="currentColor" fill="none">'+base+trails+model+lock+ring+waves+
     (diagram==null&&shipWheel.seated()?'<g class="shipTap" role="button" tabindex="0" aria-label="Open ship wheel"><title>Open ship wheel</title><circle cx="160" cy="118" r="84"/>'+
-      '<path d="M89 65V52H102M231 65V52H218M89 171V184H102M231 171V184H218"/></g>':'')+'</svg>';
+      '<path d="M89 65V52H102M231 65V52H218M89 171V184H102M231 171V184H218"/><text x="160" y="180">Tap for wheel</text></g>':'')+'</svg>';
 }
 function arrivedLine(){
   const place=flightHud.arrived();

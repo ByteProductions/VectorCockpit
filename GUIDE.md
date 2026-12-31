@@ -60,7 +60,7 @@ While seated, open **Controls → Shared layout** and copy the layout for the cu
 
 ### Ship wheel and emote wheel
 
-Tap the ship drawing to open the **ship wheel**. Small corner brackets mark the area. It works on Flight, Weapons, Alerts and MFD Ship Status in the main window while you are in a ship seat. **Follow** below the ship still changes the view. On foot, tap **Emotes** beside the suit to open the **emote wheel**.
+Tap the ship drawing to open the **ship wheel**. **Tap for wheel** and small corner brackets mark the area. It works on Flight, Weapons, Alerts and MFD Ship Status in the main window while you are in a ship seat. **Follow** below the ship still changes the view. On foot, tap **Emotes** beside the suit to open the **emote wheel**.
 
 1. Tap a group in the inner ring. This sends nothing to the game.
 2. Tap an action in the outer ring. One tap sends one action.
@@ -72,15 +72,9 @@ The emote wheel has Greet, Signal, Celebrate, Taunt and Mood, and closes after e
 
 Each group has its own color and each action its own icon. After you have used three different actions, a **Most used** group shows your top six. The counts stay on this PC, and Emergency actions are never included.
 
-### Deck
-
-Open **Deck** for every ship control and emote as a large button. **Ship** and **Emotes** switch by themselves when you sit down or stand up, and you can tap either one. Pick a group, then tap a button. One tap sends one action, with the same rules as the wheels: only actions the game lists can be used, switches show the reported state and Emergency actions ask you to confirm.
-
-**Favorites** starts with Lights, Gear, Call ATC, Flight ready, All doors and Door locks. To choose your own, tap **Pick favorites**, tap the controls you want in the order you want them, then tap **Done**. Nothing is sent to the game while you pick. Ship controls and emotes each keep their own list of up to 24, saved on this PC. A favorite your ship or seat does not offer stays in place and reads **Unavailable**. Emergency actions cannot be favorites. Phones and tablets have Deck too, with their own favorites.
-
 ### Lock the buttons
 
-Tap **Lock** at the top so a stray touch cannot press anything in the game. The padlock turns orange and game buttons turn dashed and dim. The lock covers every window: switches, touch buttons, both wheels, Deck, the Actions list and pop-outs. Phones and tablets have their own lock. Screens, settings and readings still work. To unlock, hold the padlock for about a second. The lock stays on after a restart until you unlock it. The button appears once game buttons are available.
+Tap **Lock** at the top so a stray touch cannot press anything in the game. The padlock turns orange and game buttons turn dashed and dim. The lock covers every window: switches, touch buttons, both wheels, the Actions list and pop-outs. Phones and tablets have their own lock. Screens, settings and readings still work. To unlock, hold the padlock for about a second. The lock stays on after a restart until you unlock it. The button appears once game buttons are available.
 
 ### Contracts on any screen
 
@@ -143,7 +137,7 @@ Health, oxygen, nutrition, hydration, hull, shields, fuel and boost turn yellow 
 
 **Shields · NAV** shows a muted 0% when Navigation mode reports the shield system off, all reported faces are empty and the shield indicator has no fault. In SCM, depleted shields show red again. A shield fault keeps the normal warning colors in either mode.
 
-Tap the screen name at the top for all 17 screens, or use the arrows beside it. **Auto on** follows on foot and EVA, piloting, driving, turret duty and mining. A previously saved **Auto off** setting stays off until you tap it. Manually selected views stay open until the next transition. Leave Auto off for a fixed view. The original layout remains in a separate settings key. An edited On Foot page is retained alongside the expanded preset.
+Tap the screen name at the top for all 16 screens, or use the arrows beside it. **Auto on** follows on foot and EVA, piloting, driving, turret duty and mining. A previously saved **Auto off** setting stays off until you tap it. Manually selected views stay open until the next transition. Leave Auto off for a fixed view. The original layout remains in a separate settings key. An edited On Foot page is retained alongside the expanded preset.
 
 | Screen | What works here | Limits |
 |---|---|---|
@@ -153,7 +147,6 @@ Tap the screen name at the top for all 17 screens, or use the arrows beside it. 
 | Session events | One timeline of seats, deaths and respawns in plain words, newest first. Green is good news, blue is a new route or contract, yellow needs attention and red is serious. | Jumps, injuries and contracts need the log reader |
 | Weapons, Alerts, Navigation | Weapon and preset readiness, individual shield faces, warning states, session events and quantum travel | Values depend on the vehicle and crew station |
 | Contracts | Objective and progress of the tracked contract. With the log reader on, every contract accepted this session with its open objectives, then the last four that ended | The log can miss an ending, and contracts accepted before the game started appear only once an objective changes. Delivery counts and rewards are not shown |
-| Deck | Ship controls and emotes as large buttons beside your [favorites](#deck) | Needs game buttons enabled. Lists only what the game offers in your seat |
 | Performance | Frame timing, network, server name and speed, and video memory | Enable Game Telemetry Debug Info for these readings |
 | Controls, Keybinds | Custom single-tap commands and a searchable local XML export viewer | Optional single keys for countermeasures and power priorities. No binding writes. |
 | Mining | Tap **123** to enter RS, mass or resistance. The matched ore and break verdict appear in large type. A table lists what 1 to 6 rocks of each ore scan as, with blueprint targets first. Compare laser heads and gadgets. Tap an ore to prepare a refinery order. | Manual entry. No screen capture or inventory detection |
@@ -220,10 +213,10 @@ The icon points to your PC's address, so add it again if your router changes tha
 
 ### Good to know
 
-- **Ship buttons.** A connected device can press the same game buttons as the PC: switches, touch buttons, both wheels, Deck and the Actions list. Turn on **Enable game buttons** on the PC first. That switch covers every device, so without it they only show readings. Your PC makes the same checks as for its own buttons, Emergency actions still ask you to confirm, and each tap is sent once and never repeated. Devices connected in an earlier version get buttons too. Select **Remove** for any that should not have them.
+- **Ship buttons.** A connected device can press the same game buttons as the PC: switches, touch buttons, both wheels and the Actions list. Turn on **Enable game buttons** on the PC first. That switch covers every device, so without it they only show readings. Your PC makes the same checks as for its own buttons, Emergency actions still ask you to confirm, and each tap is sent once and never repeated. Devices connected in an earlier version get buttons too. Select **Remove** for any that should not have them.
 - **Lock.** The padlock on a device locks that device only. The padlock on the PC locks the PC's windows only.
 - **Any screen size.** Panels arrange themselves for the device: two columns on an upright phone, four on an upright tablet and the desktop layout on wider screens. Turn the device and it rearranges. Text size, colors and the clock are set separately on each device.
-- **Screens.** Flight, On Foot, Ground, MFD, Systems, Weapons, Navigation, Deck, Contracts, Alerts, Mining and Performance. Blueprints, Refinery, Keybinds, Social, Org and Controls stay on the PC.
+- **Screens.** Flight, On Foot, Ground, MFD, Systems, Weapons, Navigation, Contracts, Alerts, Mining and Performance. Blueprints, Refinery, Keybinds, Social, Org and Controls stay on the PC.
 - **No sound.** Spoken warnings always play on the PC. A phone or tablet shows the same warnings on screen and stays silent.
 - **Lost link.** If the PC app closes or the Wi-Fi drops, the device clears its readings within about seven seconds and keeps trying to reconnect.
 - **If it does not open:** check that both are on the same network, that it is not a guest network, and that Windows treats the network as private. If your router gives the PC a new address, scan a new code.

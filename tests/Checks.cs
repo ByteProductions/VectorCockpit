@@ -991,14 +991,14 @@ class Checks
             ""","one Restock for both empty countermeasures, no invented ammo or missile alerts");
         await Tap("#auto");
         await Assert("config.auto===false","manual mode selectable");
-        await Assert("config.pages.length===17 && $('tabs').children.length===17","expanded cockpit pages");
+        await Assert("config.pages.length===16 && $('tabs').children.length===16","expanded cockpit pages");
         Console.WriteLine(await Js("[innerWidth,innerHeight,devicePixelRatio]"));
         using(var file=File.Create(Path.Combine(AppContext.BaseDirectory,"preview.png")))
             await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
         await Assert("[...document.querySelectorAll('article')].every(a=>a.scrollHeight<=a.clientHeight+1)","panel heights");
         await Assert("$('tabs').querySelectorAll('[aria-haspopup]').length===1&&!$('browse')","screen name replaces the Screens button");
         await Tap("#tabs .active");
-        await Assert("$('choices').children.length===17","touch screen picker");
+        await Assert("$('choices').children.length===16","touch screen picker");
         await Js("$('chooser').close();$('tabs').children[3].click()");
         await Assert("page.id==='mfd'&&!$('chooser').open&&$('tabs').querySelector('.active').textContent==='MFD'","another tab still switches directly");
         const string inView="(()=>{const s=$('tabs').getBoundingClientRect(),a=$('tabs').querySelector('.active').getBoundingClientRect();return Math.abs(s.left-a.left)<2&&Math.abs(s.right-a.right)<2})()";
