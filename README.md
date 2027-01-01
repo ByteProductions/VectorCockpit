@@ -1,7 +1,7 @@
 <h1 align="center"><img src="docs/vector-cockpit.svg" width="100%" alt="Vector Cockpit — Star Citizen telemetry and touch controls by ByteProductions"></h1>
 
 <p align="center">
-  <strong>New in v1.3.0 — See your dash on a phone or tablet, ship brand colors and one tidy Settings window.</strong><br>
+  <strong>New in v1.4.0 — A stream overlay that hides your star map, ship buttons on your phone or tablet and ship computer voices.</strong><br>
   We’re still adding features and refining the dashboard. <a href="https://github.com/ByteProductions/VectorCockpit/issues">Tell us what you’d like to see next.</a>
 </p>
 
@@ -22,6 +22,7 @@
   <a href="#ground">Ground</a> &nbsp; · &nbsp;
   <a href="#instruments">MFDs</a> &nbsp; · &nbsp;
   <a href="#phone-and-tablet">Phone</a> &nbsp; · &nbsp;
+  <a href="#stream-overlay">Stream</a> &nbsp; · &nbsp;
   <a href="#on-foot">On Foot</a> &nbsp; · &nbsp;
   <a href="#mining-and-blueprints">Mining</a> &nbsp; · &nbsp;
   <a href="GUIDE.md">User guide</a>
@@ -49,7 +50,7 @@ Vector Cockpit uses the official Star Citizen SDK to bring live readings to your
 
 ### Flight
 
-- **In flight** — Watch each shield face around your ship's schematic. Turn on spoken alerts for incoming missiles, low hull and proximity warnings. **Terrain** and **Pull up** warn you when you are dropping toward the ground too fast.
+- **In flight** — Watch each shield face around your ship's schematic. Turn on spoken alerts for incoming missiles, low hull and proximity warnings, in a female or male ship computer voice. **Terrain** and **Pull up** warn you when you are dropping toward the ground too fast.
 - **Your ship's colors** — Ship screens take a color from the maker of the ship you are in. Pick your own color for each brand or [turn it off](GUIDE.md#make-it-yours).
 - **On approach** — Call ATC, toggle VTOL and lower the gear when those commands are available. Open **Landing** to see radar height and descent rate together.
 - **Before a jump** — See the target, spool and calibration as the drive aligns. Two rings around the ship fill as it gets ready.
@@ -90,7 +91,9 @@ Show the dash on your own phone, tablet or second PC at home. Open **Settings �
 
 ### Stream overlay
 
-Add Vector to your stream through an OBS **Browser** source: your ship with live shields, speed and alerts on a see-through background. Your location, destination, height and money are never sent to it. Turn it on under **Settings → Stream overlay**. [See what viewers get](GUIDE.md#stream-overlay-for-obs).
+![Stream overlay with a simulated C1 Spirit, hull, shields, speed and a hit alert over a dark background](docs/vector-stream.png)
+
+Add Vector to your stream through an OBS **Browser** source: your ship with live shields, speed and alerts on a see-through background. Your location, destination, height and money are never sent to it. It can also cover the picture while your star map is open. Turn it on under **Settings → Stream overlay**. [See what viewers get](GUIDE.md#stream-overlay-for-obs).
 
 ### On Foot
 

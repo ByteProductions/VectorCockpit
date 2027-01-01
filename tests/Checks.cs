@@ -531,7 +531,7 @@ class Checks
         await FeatureChecks.Run(Js,Assert,selector=>Tap(selector));
         await CheckUpdates();
         await Assert("(()=>{const q=qrCells('http://192.168.100.100:2943/pair/ABCD2345');let n=2166136261;for(const c of q.flat().join(''))n=Math.imul(n^c.charCodeAt(0),16777619)>>>0;return q.length===29&&n===2877747159})()","scan code matches the reference encoder");
-        await Assert("$('updateInfo').textContent==='Version 1.3.0'","settings show this build's version");
+        await Assert("$('updateInfo').textContent==='Version 1.4.0'","settings show this build's version");
         await Assert("""
             (()=>{
               const kept=data,page0=page,saved=structuredClone(config),root=document.documentElement.style,accent=()=>root.getPropertyValue('--a');
