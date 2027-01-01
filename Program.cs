@@ -379,6 +379,9 @@ public sealed class Cockpit : Window
                 else if(wanted=="remove")devices.Remove(m.GetProperty("id").GetString()??"");
                 ShowDevices();
                 break;
+            case "flightKeys" when devices != null:
+                devices.ShowKeys(m.GetProperty("keys").EnumerateArray().Take(16).Select(k=>k.ValueKind==JsonValueKind.String?k.GetString():null));
+                break;
             case "voice":
                 var cue=m.GetProperty("cue").GetString()??"";
                 var sample=m.TryGetProperty("sample",out var s) && s.ValueKind==JsonValueKind.True;

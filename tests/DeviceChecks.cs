@@ -132,6 +132,12 @@ internal static class DeviceChecks
             var after=await Hear(second,"payload");
             Verify(list?.Contains("\"actions\"")==true&&after?.Contains("\"frame\"")==true,"a device that joins later gets the action list and no old answers");
         }
+        screen.ShowKeys(["ping","lights","<b>","ping","gear","vtol","esp","cruise","limiter","gsafe"]);
+        const string keys="{\"type\":\"flightKeys\",\"keys\":[\"ping\",\"lights\",\"gear\",\"vtol\",\"esp\",\"cruise\",\"limiter\"]}";
+        Verify(await Hear(feed,"flightKeys")=="data: "+keys,"passes on the Flight buttons chosen on the PC, at most seven and names only");
+        using(var joined=await web.SendAsync(Ask(HttpMethod.Get,url+"/events",cookie),HttpCompletionOption.ResponseHeadersRead))
+        using(var third=new StreamReader(await joined.Content.ReadAsStreamAsync()))
+            Verify(await Hear(third,"flightKeys")=="data: "+keys,"a device that joins later gets the chosen Flight buttons");
         Verify(Status().GetProperty("devices")[0].GetProperty("online").GetBoolean(),"lists the device as connected");
         screen.Source("Offline",6);
         Verify(await Hear(feed,"\"mode\":\"Offline\"") is not null,"passes on a lost game connection");

@@ -145,7 +145,8 @@ function content(p){
     return head+'<div class="bars">'+rows.map(bar).join('')+'</div>';
   }
   if(k==='systems'||k==='flight'){
-    const names=k==='systems'?['power','engines','weapons','cooling','sensors','life','gravGen','shieldGen','emitters']:['gear','vtol','lights','coupled'];
+    const names=k==='systems'?['power','engines','weapons','cooling','sensors','life','gravGen','shieldGen','emitters']:
+      flightKeys.fromPc()&&page.id==='flight'&&document.documentElement.classList.contains('stacked')?flightKeys.current():['gear','vtol','lights','coupled'];
     return head+matrix(k,names);
   }
   if(k==='action'){
@@ -213,6 +214,7 @@ function clockText(text,seconds=true){
 }
 const textScale=()=>[115,130].includes(config.textSize)?config.textSize:100;
 function render(){
+  flightKeys.share();
   decks.prepare();
   vector.prepare();
   for(const [prop,id] of [['--bg','base'],['--font','font']]) document.documentElement.style.setProperty(prop,config[id]);
@@ -491,6 +493,7 @@ function retrySaved(){
     return;
   }
   if(envelope.type==='top'){windowTop.receive(envelope.value);return}
+  if(envelope.type==='flightKeys'){flightKeys.receive(envelope.keys);refresh();return}
   if(envelope.type==='devices'){deviceScreen.receive(envelope);return}
   if(envelope.type==='instrument'&&!pinned){openInstrument(envelope.display);return}
   if(envelope.type==='update'){showUpdate(envelope);return}

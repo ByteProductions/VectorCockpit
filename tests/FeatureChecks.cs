@@ -95,12 +95,26 @@ static class FeatureChecks
         await Assert("(()=>{const at=k=>document.querySelector('#grid .'+k).offsetTop,b=document.querySelector('#grid .flight [data-control=lights]');return getComputedStyle($('grid')).overflowY==='auto'&&at('vehicle')<at('flight')&&at('flight')<at('drive')&&at('flight')<at('fuel')&&b.clientHeight>=40})()","an upright phone shows the ship switches right under the ship");
         const string label="(()=>{const t=document.querySelector('#grid .shipTap text');if(!t)return false;const r=t.getBoundingClientRect(),s=t.closest('svg').getBoundingClientRect(),f=t.parentNode.querySelector('path').getBoundingClientRect();return t.textContent==='Tap for wheel'&&r.height>=11&&r.left>=f.left&&r.right<=f.right&&r.bottom<=s.bottom})()";
         await Assert(label,"the ship says it opens the wheel on an upright phone");
+        const string shown="[...document.querySelectorAll('#grid .flight .matrix .item')]";
+        await Assert(shown+".length===4","a phone keeps its usual Flight buttons until the PC sends a choice");
+        await js("window.actionsBefore=actions;actions=[...new Set([...actions,'v_invoke_ping'])];flightKeys.receive(['ping','lights','esp','nope']);refresh()");
+        await Assert(shown+".map(b=>b.dataset.control).join()==='ping,lights,esp'&&"+shown+"[0].textContent==='Radar ping'&&!!document.querySelector('#grid .flight [data-control=atc]')&&!!document.querySelector('#grid .flight [data-control=ready]')","a phone shows the Flight buttons chosen on the PC, in order, with Call ATC and Flight ready");
+        await js("flightKeys.receive(['gear','vtol','lights','coupled','limiter','cruise','esp']);refresh()");
+        await Assert(shown+".length===7&&[...document.querySelectorAll('#grid .flight button')].every(b=>b.clientHeight>=40&&b.scrollWidth<=b.clientWidth+1&&b.scrollHeight<=b.clientHeight+1)&&(()=>{const f=document.querySelector('#grid .flight').getBoundingClientRect();return [...document.querySelectorAll('#grid .flight button')].every(b=>b.getBoundingClientRect().bottom<=f.bottom)})()","seven chosen buttons fit and stay finger sized on a phone");
+        await Assert("(()=>{const b=[...document.querySelectorAll('#grid>article')].map(a=>a.getBoundingClientRect());return b.every((p,i)=>b.every((q,j)=>i===j||p.right<=q.left+1||q.right<=p.left+1||p.bottom<=q.top+1||q.bottom<=p.top+1))})()","no panel covers another on a phone with seven chosen buttons");
+        await Assert("!config.flightKeys&&!JSON.parse(localStorage.getItem(key)||'{}').flightKeys","the PC's choice is not saved on the phone");
+        await js("flightKeys.receive(null);actions=actionsBefore;refresh()");
         await js("document.documentElement.classList.remove('remote','stacked');$('remoteLook').remove();page.vector=vectorBefore;if(vectorBefore===undefined)delete page.vector;render()");
         await Task.Delay(300);
         await Assert(label,"the ship says it opens the wheel on the PC");
         await js("editing=true;render()");
         await Assert("!document.querySelector('.shipTap text')","the label is hidden while panels are being edited");
         await js("editing=false;render()");
+        await js("window.keyPosts=[];window.keyPost=host.postMessage;host.postMessage=m=>m.type==='flightKeys'?keyPosts.push(m):keyPost.call(host,m);config.flightKeys=['ping','lights'];render();render()");
+        await Assert("keyPosts.length===1&&keyPosts[0].keys.join()==='ping,lights'","the PC tells devices about a new Flight choice once");
+        await js("delete config.flightKeys;render()");
+        await Assert("keyPosts.length===2&&keyPosts[1].keys.length===7","going back to the stock Flight controls reaches devices too");
+        await js("host.postMessage=keyPost");
         foreach(var kind in new[]{"female","male"})
             foreach(var cue in new[]{"incoming","missile","pullup","terrain","hull","shields","oxygen","hit","proximity","jump","boostlow","boostout","service"})
                 if(Cockpit.Phrase(cue) is not {Length:>0}||!File.Exists(Path.Combine(AppContext.BaseDirectory,"ui","voice",kind,cue+".mp3")))throw new Exception("Missing voice clip "+kind+" "+cue);

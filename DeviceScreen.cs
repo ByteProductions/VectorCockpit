@@ -31,6 +31,7 @@ internal sealed class DeviceScreen : IDisposable
     readonly Dictionary<string, List<CancellationTokenSource>> open = new();
     Settings settings = new(false, []);
     State state = new(1, "Demo", 0, null, null, null, 0);
+    string? keys;
     TaskCompletionSource next = Fresh();
     TcpListener? listener;
     CancellationTokenSource? running;
@@ -133,6 +134,13 @@ internal sealed class DeviceScreen : IDisposable
             state = frame ? state with { Frame = json } : actions ? state with { Actions = json } : state with { Notice = json, Said = state.Said + 1 };
             Wake();
         }
+    }
+
+    // The Flight buttons chosen on this PC. Only control names pass, so nothing else can ride along.
+    internal void ShowKeys(IEnumerable<string?> names)
+    {
+        var list = names.Where(n => n is { Length: > 0 and <= 32 } && n.All(char.IsAsciiLetterOrDigit)).Distinct().Take(7).ToArray();
+        lock (gate) { keys = JsonSerializer.Serialize(new { type = "flightKeys", keys = list }); Wake(); }
     }
 
     void Wake() { var waiting = next; next = Fresh(); waiting.TrySetResult(); }
@@ -470,7 +478,7 @@ internal sealed class DeviceScreen : IDisposable
         {
             await Write(stream, $"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n{Safety}Connection: close\r\n\r\nretry: 2000\n\n", ended.Token).ConfigureAwait(false);
             int source = 0;
-            string? frame = null, actions = null;
+            string? frame = null, actions = null, chosen = null;
             // Answers given before this device joined are not repeated to it.
             long said;
             lock (gate) said = state.Said;
@@ -478,7 +486,8 @@ internal sealed class DeviceScreen : IDisposable
             {
                 State now;
                 Task waiting;
-                lock (gate) { now = state; waiting = next.Task; }
+                string? picked;
+                lock (gate) { now = state; picked = keys; waiting = next.Task; }
                 var text = new StringBuilder();
                 if (now.Source != source)
                 {
@@ -486,10 +495,11 @@ internal sealed class DeviceScreen : IDisposable
                     text.Append("data: ").Append(JsonSerializer.Serialize(new { type = "source", mode = now.Mode, connection = now.Connection })).Append("\n\n");
                 }
                 void Add(string? item) { if (item != null) text.Append("data: ").Append(item).Append("\n\n"); }
+                if (!ReferenceEquals(picked, chosen)) Add(picked);
                 if (!ReferenceEquals(now.Actions, actions)) Add(now.Actions);
                 if (!ReferenceEquals(now.Frame, frame)) Add(now.Frame);
                 if (now.Said != said) Add(now.Notice);
-                source = now.Source; actions = now.Actions; frame = now.Frame; said = now.Said;
+                source = now.Source; actions = now.Actions; frame = now.Frame; said = now.Said; chosen = picked;
                 if (text.Length == 0) text.Append("event: ping\ndata: 1\n\n");
                 await Write(stream, text.ToString(), ended.Token).ConfigureAwait(false);
                 await Task.WhenAny(waiting, Task.Delay(2000, ended.Token)).ConfigureAwait(false);

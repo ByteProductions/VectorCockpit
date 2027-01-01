@@ -6,7 +6,7 @@
 
 Enabled toggles work with one tap, including shields, thrusters, weapons and main power. A tap can cut thrust or disable shields immediately. Eject, self-destruct and jettison still require confirmation.
 
-To choose the switches on the right of the Vector Flight deck, tap **Actions → Flight controls** or open **Settings → Screens**. Pick up to seven in the order you want, then **Apply**. **Defaults** restores Gear, VTOL, Lights, Coupled, Limiter, Cruise and ESP. A switch works only when your ship reports it and the current connection lists its command. Choosing a control never sends a command. The Gear warning on the Landing display still appears if you remove Gear.
+To choose the switches on the right of the Vector Flight deck, tap **Actions → Flight controls** or open **Settings → Screens**. Pick up to seven in the order you want, then **Apply**. **Defaults** restores Gear, VTOL, Lights, Coupled, Limiter, Cruise and ESP. A switch works only when your ship reports it and the current connection lists its command. Choosing a control never sends a command. Paired phones and tablets show the same controls, and change as soon as you tap **Apply** on the PC. The Gear warning on the Landing display still appears if you remove Gear.
 
 **Vector** is the default Flight deck. Use **Grid** to see your editable panel layout and **Vector** to switch back. Editing panels opens the grid and saves changes there. Existing custom layouts open in Grid. Existing local profiles retain their layouts, planner and saved game link.
 

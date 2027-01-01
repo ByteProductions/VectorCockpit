@@ -28,7 +28,10 @@
 .stacked #grid article.systems{min-height:15.9rem}
 /* The ship's switches come straight after the ship, so Lights and Gear need no scrolling. */
 .stacked [data-screen=flight] #grid .vehicle{order:-2}
-.stacked [data-screen=flight] #grid .flight{order:-1;grid-column:span var(--whole)!important;min-height:12rem}
+.stacked [data-screen=flight] #grid .flight{order:-1;grid-column:span var(--whole)!important;min-height:auto;overflow:visible;container-type:inline-size}
+.stacked [data-screen=flight] #grid .flight .ready{flex:0 0 max(2.9rem,42px)}
+.stacked [data-screen=flight] #grid .flight .matrix{flex:1 0 auto;grid-auto-rows:minmax(max(2.9rem,42px),1fr)}
+.stacked [data-screen=flight] #grid .flight .item:last-child:nth-child(odd){grid-column:span 2}
 .stacked #commandList{grid-template-columns:repeat(var(--columns),minmax(0,1fr))}
 .stacked #flightKeys{display:none!important}
 .stacked #grid .read b{flex-shrink:0;overflow:visible;font-size:min(2.2rem/var(--text,1),19cqw,42cqh)}
