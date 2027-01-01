@@ -215,10 +215,10 @@ class Checks
     {
         HudTouch.Configure();
         var name=@"Local\VectorCockpit.Checks."+Guid.NewGuid();
-        using(var first=Cockpit.TryStart(name))
-        using(var second=Cockpit.TryStart(name))
+        using(var first=Program.TryStart(name))
+        using(var second=Program.TryStart(name))
             if(first is null || second is not null)throw new Exception("Duplicate dashboard accepted");
-        using(var next=Cockpit.TryStart(name))
+        using(var next=Program.TryStart(name))
             if(next is null)throw new Exception("Dashboard could not relaunch");
         Console.WriteLine("PASS single instance and relaunch");
         CursorChecks.Run();
@@ -248,11 +248,14 @@ class Checks
                 for(int i=0;i<120 && view.CoreWebView2==null;i++) await Task.Delay(100);
                 if(view.CoreWebView2==null)throw new Exception("WebView2 did not initialize.");
                 CheckHidden(app);
-                // EDGE_CHECK_ONLY=stream stops the run after these.
-                await StreamChecks.Run(profile);
-                StreamChecks.Cover(profile);
-                await StreamChecks.Page(profile);
-                if(Environment.GetEnvironmentVariable("EDGE_CHECK_ONLY")=="stream"){Console.WriteLine("STREAM PASS");Environment.Exit(0);}
+                // EDGE_CHECK_ONLY=stream runs these alone and =app runs the rest, so both can run at once.
+                var only=Environment.GetEnvironmentVariable("EDGE_CHECK_ONLY");
+                if(only!="app"){
+                    await StreamChecks.Run(profile);
+                    StreamChecks.Cover(profile);
+                    await StreamChecks.Page(profile);
+                }
+                if(only=="stream"){Console.WriteLine("STREAM PASS");Environment.Exit(0);}
                 await DeviceChecks.Run(profile);
                 await Run(view.CoreWebView2);
                 var protectedBytes=File.ReadAllBytes(Path.Combine(profile,"telemetry.dpapi"));

@@ -51,7 +51,7 @@ static class FeatureChecks
             ""","boost stays quiet with no charge seen, no reading, landed, engines off or switched off, and yields to hull critical");
         await Assert("(()=>{settingsView.open('set-warnings');const b=$('boostAlerts'),on=b.checked;b.click();const off=config.boostAlerts===false;b.click();$('settings').close();return on&&off&&config.boostAlerts===true})()","boost alerts have a switch in Warnings");
         foreach(var (cue,text) in new[]{("boostlow","Boost low"),("boostout","Boost depleted"),("service","Check repair, fuel and restock before you leave"),("pullup","Pull up"),("stop",""),("anything",null)})
-            if(Cockpit.Phrase(cue)!=text)throw new Exception("Wrong phrase for "+cue);
+            if(ShipSpeech.Phrase(cue)!=text)throw new Exception("Wrong phrase for "+cue);
         Console.WriteLine("PASS spoken phrases for boost and departure");
 
         await Assert("""
@@ -170,7 +170,7 @@ static class FeatureChecks
         await js("host.postMessage=streamPost;$('settings').close()");
         foreach(var kind in new[]{"female","male"})
             foreach(var cue in new[]{"incoming","missile","pullup","terrain","hull","shields","oxygen","hit","proximity","jump","boostlow","boostout","service"})
-                if(Cockpit.Phrase(cue) is not {Length:>0}||!File.Exists(Path.Combine(AppContext.BaseDirectory,"ui","voice",kind,cue+".mp3")))throw new Exception("Missing voice clip "+kind+" "+cue);
+                if(ShipSpeech.Phrase(cue) is not {Length:>0}||!File.Exists(Path.Combine(AppContext.BaseDirectory,"ui","voice",kind,cue+".mp3")))throw new Exception("Missing voice clip "+kind+" "+cue);
         Console.WriteLine("PASS both voices have a clip for every spoken warning");
         await js("window.voicePosts=[];window.voicePost=host.postMessage;host.postMessage=m=>m.type==='voice'?voicePosts.push(m):voicePost.call(host,m);config.voice=true;delete config.voiceKind;settingsView.open('set-warnings')");
         await Assert("$('voiceKind').value==='female'&&[...$('voiceKind').options].map(o=>o.value).join()==='female,male,windows'","Warnings offers two ship voices and the Windows voice");
