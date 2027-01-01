@@ -22,7 +22,7 @@ internal static class StreamChecks
 
     // Read from the source, so a reading added later is covered without touching this file.
     internal static string[] Readings([System.Runtime.CompilerServices.CallerFilePath] string here=""){
-        var source=File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!,"..","Telemetry.cs"));
+        var source=File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!,"..","src","Game","Telemetry.cs"));
         var body=source[source.IndexOf("object Project(")..];
         body=body[body.IndexOf("return new")..body.IndexOf("public void Dispose")];
         return System.Text.RegularExpressions.Regex.Matches(body,@"(?<![\w.])([a-z]\w*)\s*=(?![=>])").Select(m=>m.Groups[1].Value).Append("events").Distinct().ToArray();
