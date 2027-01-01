@@ -164,13 +164,13 @@ function radialWheel(id,{ready,groups,run,note}){
     if(wedge.dataset.pick==='group'){chosen=wedge.dataset.group;draw(true);return}
     const key=wedge.dataset.wheel||wedge.dataset.emote;
     const group=available().find(g=>g.key===chosen),item=group?.items.find(i=>i.id===key);
-    if(item&&!item.off){
+    if(item&&!item.off&&!tapLock.stop()){
       if(!group.risky)wheelUse.add(id,key);
       run(item);if(dialog().open)draw(true);
     }
   }
   function open(){
-    if(!ready()||!groups().some(g=>g.items.length))return;
+    if(!ready()||!groups().some(g=>g.items.length)||tapLock.stop())return;
     stamp=shown='';ranked=wheelUse.top(id);
     show(id);draw();
   }
@@ -180,7 +180,7 @@ function radialWheel(id,{ready,groups,run,note}){
     svg.addEventListener('click',pick);
     svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}});
   }
-  return {init,open,close,seated:()=>!remote&&ready(),update:()=>{if(dialog().open)draw()}};
+  return {init,open,close,seated:ready,update:()=>{if(dialog().open)draw()}};
 }
 
 const emoteGroups=[
@@ -190,32 +190,36 @@ const emoteGroups=[
   ['taunt','Taunt',['taunt','rude','threaten','chicken','blah','angry']],
   ['mood','Mood',['bored','cry','gasp','sleep','burp','smell','flirt','failure']]
 ];
-const emoteWheel=radialWheel('gestures',{
-  ready:()=>suitHud.ready(),
-  note:()=>'One tap plays the emote and closes the wheel.',
+const emoteItem=name=>({id:name,label:({emote_atease:'at ease'})[name]||name.slice(6).replaceAll('_',' '),
+  icon:Object.hasOwn(emoteMarks,name.slice(6))?'<path d="'+emoteMarks[name.slice(6)]+'"/>':''});
+const emoteActions={
   groups(){
     const names=suitHud.emotes(),known=new Set();
-    const item=name=>({id:name,label:({emote_atease:'at ease'})[name]||name.slice(6).replaceAll('_',' '),
-      icon:Object.hasOwn(emoteMarks,name.slice(6))?'<path d="'+emoteMarks[name.slice(6)]+'"/>':''});
     const list=emoteGroups.map(([key,label,all])=>({key,label,icon:'<path d="'+wheelMarks[key]+'"/>',
-      items:all.map(n=>'emote_'+n).filter(n=>names.includes(n)&&known.add(n)).map(item)}));
+      items:all.map(n=>'emote_'+n).filter(n=>names.includes(n)&&known.add(n)).map(emoteItem)}));
     // A later game update may add emotes. Keep every one reachable.
     const rest=names.filter(n=>!known.has(n));
     for(let i=0;i<rest.length;i+=10)list.push({key:'other'+i,label:rest.length>10?'More '+(i/10+1):'More',
-      icon:'<path d="'+wheelMarks.other+'"/>',items:rest.slice(i,i+10).map(item)});
+      icon:'<path d="'+wheelMarks.other+'"/>',items:rest.slice(i,i+10).map(emoteItem)});
     return list;
   },
-  run(item){emoteWheel.close();requestCommand(item.id,false,0,true)}
+  run(item){requestCommand(item.id,false,0,true)}
+};
+const emoteWheel=radialWheel('gestures',{
+  ready:()=>suitHud.ready(),
+  note:()=>'One tap plays the emote and closes the wheel.',
+  groups:emoteActions.groups,
+  run(item){emoteWheel.close();emoteActions.run(item)}
 });
 
 // A string is a control with its own availability rules. A pair is a plain game action.
 const shipGroups=[
-  ['flight','Flight','speed',['mode','coupled','vtol','cruise','limiter','gsafe','esp',['v_transform_cycle','Transform']]],
+  ['flight','Flight','speed',['lights','mode','coupled','vtol','cruise','limiter','gsafe','esp',['v_transform_cycle','Transform']]],
   ['assists','Assists','coupled',['stability','proximity','gravityComp','wind','advancedHud','flightNight',['v_ifcs_reset_gmeter_max','Reset G meter']]],
   ['power','Power','power',['power','engines','shieldGen','weapons',
     [allocationName('weapons'),'Weapons +'],[allocationName('engine'),'Engines +'],[allocationName('shields'),'Shields +'],['v_engineering_assignment_reset','Reset priority']]],
   ['weapons','Weapons','weapons',['decoy','noise','gimbals','stagger','precision','lag','singlePip','fadePips']],
-  ['landing','Landing','gear',['ready','gear','lights','atc',['v_atc_loading_area_request','Loading area'],['v_toggle_docking_request','Docking'],'doors','locks']],
+  ['landing','Landing','gear',['ready','gear','atc',['v_atc_loading_area_request','Loading area'],['v_toggle_docking_request','Docking'],'doors','locks']],
   ['scan','Scan & QT','scan',['ping',['v_scanning_trigger_scan','Scan'],['v_inc_scan_focus_level','Focus +'],['v_dec_scan_focus_level','Focus -'],
     ['v_target_hail','Hail target'],'starmap','travel']],
   ['modes','Seat mode','',[['v_set_flight_mode','Flight'],['v_set_guns_mode','Guns'],['v_set_scan_mode','Scan'],['v_set_quantum_mode','Quantum'],['v_set_mining_mode','Mining'],
@@ -225,9 +229,10 @@ const shipGroups=[
   ['emergency','Emergency','',[['v_eject','Eject'],['v_emergency_exit','Emergency exit'],['v_self_destruct','Self destruct'],['v_jettison_volatile_cargo','Jettison cargo']]]
 ];
 function allocationName(system){return 'v_engineering_assignment_'+system+'_increase'}
-const shipWheel=radialWheel('shipWheel',{
-  ready:()=>!editing&&!pinned&&['Live','Demo'].includes(mode)&&!!data.ship&&data.context!=='foot'&&!(mode==='Live'&&data.stance!=='Seated'),
-  note:()=>$('toast').textContent||'Tap a group, then an action. One tap sends one action.',
+const shipLabel=entry=>({ready:'Flight ready',atc:'Call ATC',power:'Plant',engines:'Engines',shieldGen:'Shields',weapons:'Weapons',
+  decoy:'Decoy',noise:'Noise',doors:'All doors',locks:'Door locks'})[entry]||flightKeys.labels[entry];
+const shipActions={
+  ready:()=>!editing&&['Live','Demo'].includes(mode)&&!!data.ship&&data.context!=='foot'&&!(mode==='Live'&&data.stance!=='Seated'),
   groups:()=>shipGroups.map(([key,label,icon,entries])=>({key,label,risky:key==='emergency',
     icon:icon?glyphLines(icon):'<path d="'+wheelMarks[key]+'"/>',
     items:entries.flatMap(entry=>{
@@ -240,15 +245,19 @@ const shipWheel=radialWheel('shipWheel',{
       if(!name&&!actions.includes(stock))return [];
       const pod=entry==='decoy'||entry==='noise',value=pod?String(podCount(entry)):data[entry];
       const state=stock&&blocked(stock)?'Landed':typeof value==='string'?value:'';
-      return [{id:entry,icon:actionMark(entry),label:({ready:'Flight ready',atc:'Call ATC',power:'Plant',engines:'Engines',shieldGen:'Shields',weapons:'Weapons',
-        decoy:'Decoy',noise:'Noise',doors:'All doors',locks:'Door locks'})[entry]||flightKeys.labels[entry],
-        state,lit:['On','Deployed'].includes(value),off:!name}];
+      return [{id:entry,icon:actionMark(entry),label:shipLabel(entry),state,lit:['On','Deployed'].includes(value),off:!name}];
     })})),
   run(item){
     const name=Object.hasOwn(controlNames,item.id)||Object.hasOwn(flightCommands,item.id)?controlName(item.id):item.id;
     // Calls that reach other people keep the review step used on the Comms display.
     if(name)requestCommand(name,Object.hasOwn(commsCommands,name)&&name!==controlNames.atc);
   }
+};
+const shipWheel=radialWheel('shipWheel',{
+  ready:()=>!pinned&&shipActions.ready(),
+  note:()=>$('toast').textContent||'Tap a group, then an action. One tap sends one action.',
+  groups:shipActions.groups,
+  run:shipActions.run
 });
 const wheels={
   init(){

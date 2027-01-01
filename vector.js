@@ -70,7 +70,7 @@ function crystal(){
  '<path d="M51 82 65 43 113 22 161 45 174 87 137 134 90 128Z M65 43 91 67 113 22 139 67 161 45 148 90 137 134 102 104 90 128 75 93 51 82 91 67 139 67 148 90 174 87 M91 67 102 104 139 67 M75 93 91 67 M102 104 148 90"/></svg>';
 }
 
-const tileSymbols={loadout:'weapons',defence:'shields',assists:'limiter',pods:'decoy',mission:'brief',position:'nav',route:'nav',scan:'scan',fracture:'mining',refinery:'mining',operations:'org',crew:'social',recipes:'blueprints',materials:'mining',warnings:'alerts',bindings:'keybinds',timings:'performance',network:'ping',memory:'mfd',jump:'speed',comms:'atc'};
+const tileSymbols={loadout:'weapons',defence:'shields',assists:'limiter',pods:'decoy',mission:'brief',position:'nav',route:'nav',scan:'scan',fracture:'mining',refinery:'mining',operations:'org',crew:'social',recipes:'blueprints',materials:'mining',warnings:'alerts',bindings:'keybinds',timings:'performance',network:'ping',memory:'mfd',jump:'speed',comms:'atc',deck:'controls',favorites:'controls'};
 
 let flying=false,driving=false;
 const stock=()=>JSON.stringify(page.items)===JSON.stringify(defaults.pages.find(p=>p.id===page.id)?.items);

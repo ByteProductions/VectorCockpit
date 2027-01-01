@@ -240,7 +240,7 @@ function controlRow(k,label,value){
 }
 function matrix(kind,names){
   const tiles=names.map(n=>{
-    const body=fields[n][0]+'<b class="'+(['On','Deployed'].includes(data[n])?'on':'off')+'">'+fmt(data[n])+'</b>';
+    const body=(Object.hasOwn(flightCommands,n)?flightKeys.labels[n]:fields[n]?.[0]||flightKeys.labels[n])+(Object.hasOwn(flightCommands,n)?'':'<b class="'+(['On','Deployed'].includes(data[n])?'on':'off')+'">'+fmt(data[n])+'</b>');
     return controlName(n)?'<button class="item interactive" data-control="'+n+'">'+body+'</button>':'<div class="item">'+body+'</div>';
   });
   const buttons=kind==='flight'?['atc','ready'].filter(k=>controlName(k)).map(k=>
@@ -269,7 +269,7 @@ function drawActions(){
     ' · All actions are simulated in this tab.':
     'Read only. Enable Game Telemetry Actions in the game and game buttons when connecting.';
   $('enable').hidden=actions.length>0||!!pinned;
-  $('flightKeys').hidden=!!pinned;
+  $('flightKeys').hidden=!!pinned||!!remote;
 }
 function openActions(group=''){
   const categories=[...new Set(actions.map(groupOf))].sort();
@@ -285,10 +285,11 @@ function needsConfirmation(name,review){
 }
 function requestCommand(name,review=false,hold=0,suit=false){
   if(editing||!(actions.includes(name)||fallbackKey(name))||blocked(name))return;
+  if(tapLock.stop())return;
   if(hold&&!canHold(name)){notify('This action cannot be held on this connection.');return}
   const atConnection=connection;
   const execute=()=>{
-    if(atConnection!==connection||editing||!(actions.includes(name)||fallbackKey(name))||blocked(name))return;
+    if(atConnection!==connection||editing||tapLock.on()||!(actions.includes(name)||fallbackKey(name))||blocked(name))return;
     if(mode==='Live'){
       if(name===controlNames.locks)startLockCheck();
       send('tap',{name,hold,suit});
@@ -314,10 +315,20 @@ const flightKeys=(()=>{
     gimbals:'Gimbals',stagger:'Stagger',precision:'Precision',lag:'Lag pips',singlePip:'Single pip',fadePips:'Fade pips',
     ping:'Radar ping',scan:'Scan mode',starmap:'Star map'};
   const stock=['gear','vtol','lights','coupled','limiter','cruise','esp'];
-  let chosen=[];
+  // On a paired device this is the choice made on the PC. It is never saved there.
+  let chosen=[],fromPc=null,told='';
+  const known=list=>Array.isArray(list)?[...new Set(list)].filter(k=>Object.hasOwn(labels,k)).slice(0,stock.length):[];
   function current(){
-    const saved=Array.isArray(config.flightKeys)?[...new Set(config.flightKeys)].filter(k=>Object.hasOwn(labels,k)).slice(0,stock.length):[];
+    const saved=known(fromPc||config.flightKeys);
     return saved.length?saved:stock;
+  }
+  function receive(keys){fromPc=keys}
+  // The main window tells paired devices once per change.
+  function share(){
+    const keys=current(),next=keys.join();
+    if(!host||pinned||next===told)return;
+    told=next;
+    send('flightKeys',{keys});
   }
   function draw(){
     $('keyOptions').replaceChildren(...Object.entries(labels).map(([k,label])=>{
@@ -338,7 +349,7 @@ const flightKeys=(()=>{
     $('keySave').disabled=!chosen.length;
   }
   function init(){
-    $('flightKeys').hidden=!!pinned;
+    $('flightKeys').hidden=!!pinned||!!remote;
     $('flightKeys').onclick=()=>{
       if(pinned||editing)return;
       $('palette').close();chosen=[...current()];draw();show('keyPicker');
@@ -350,7 +361,7 @@ const flightKeys=(()=>{
       $('keyPicker').close();save();
     };
   }
-  return {init,current,labels};
+  return {init,current,labels,receive,share,fromPc:()=>!!fromPc};
 })();
 function initControls(){
   $('commands').onclick=()=>openActions(({foot:'On foot',mining:'Mining',systems:'Power',weapons:'Weapon systems',nav:'Navigation'})[page.id]);

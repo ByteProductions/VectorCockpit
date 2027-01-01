@@ -380,3 +380,20 @@ body.groupMfd{padding:0 .8rem;gap:.45rem;grid-template-rows:calc(3.3rem/var(--te
 time{white-space:nowrap}
 .vRoute.cut,.routeLine.cut{border-color:#ff6a75}
 .cut .driveLine b,.cut .driveLine .ic,.cut .driveLine strong,.routeLine.cut .pair :is(span,b){color:#ff6a75}
+/* Header tools */
+#voiceRow{align-items:end;justify-content:flex-start}
+#drawerButton,#onTop{width:2.55rem;padding:0}
+#drawerButton[aria-expanded=true],#onTop[aria-pressed=true]{color:var(--a);border-color:var(--a);background:color-mix(in srgb,var(--a) 16%,var(--bg))}
+#onTop[aria-pressed=true] path{fill:currentColor}
+#tapLock{touch-action:none;position:relative;overflow:hidden;padding:0 .7rem}
+#tapLock[aria-pressed=false] .shackle{transform:translate(7px,-1px)}
+#tapLock[aria-pressed=true]{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--bg))}
+#tapLock:after{content:"";position:absolute;inset:auto 0 0;height:.22rem;background:var(--warn);transform:scaleX(0);transform-origin:left}
+#tapLock.holding:after{transform:none;transition:transform .7s linear}
+@media(max-aspect-ratio:3/1),(max-width:1250px){#tapLock span{display:none}#tapLock{width:2.55rem;padding:0}}
+.tapLocked #grid :is([data-control],[data-power],[data-comms],.action,.suitKeys button){border-style:dashed;opacity:.62;cursor:not-allowed}
+#contractDrawer{position:fixed;z-index:3;width:min(94vw,max(27vw,24rem));display:flex;flex-direction:column;gap:.5rem;padding:.8rem 1rem;container-type:size;border:1px solid var(--a);background:color-mix(in srgb,var(--a) 6%,#060c14);box-shadow:-1rem 0 2.5rem #000b}
+#contractDrawer .title button{margin-left:auto;height:2.3rem}
+#drawerBody{flex:1;min-height:0;display:flex;flex-direction:column;gap:.35rem}
+/* Small phones have a Contracts tab and little header room. */
+@media(max-width:559px){.stacked #drawerButton{display:none}}

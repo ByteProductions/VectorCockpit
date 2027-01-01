@@ -100,9 +100,23 @@ function initScreens(){
   new ResizeObserver(()=>$('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})).observe($('tabs'));
   $('auto').onclick=()=>{config.auto=!config.auto;previousContext=null;save();followContext()};
 }
+// The Deck screen was removed. Take it out of saved layouts and keep any panel the player added to it.
+function dropDeck(saved){
+  if(!saved?.pages?.some(p=>!p.hidden))return;
+  const gone=i=>['deck','favorites'].includes(i.kind);
+  for(const holder of [...saved.pages,...saved.shipControls||[]])
+    if(holder.items?.some(gone)){
+      holder.items=holder.items.filter(i=>!gone(i));
+      holder.emptied=!holder.items.length;
+    }
+  saved.pages=saved.pages.filter(p=>!(p.id==='deck'&&p.emptied));
+  for(const holder of [...saved.pages,...saved.shipControls||[]])delete holder.emptied;
+  if(saved.pages.length&&saved.pages.every(p=>p.hidden))saved.pages[0].hidden=false;
+}
 function readLayout(){
   try{
     const saved=JSON.parse(sampleStore.getItem(key)??sampleStore.getItem('edge-systems.layout.v2'));
+    dropDeck(saved);
     if(saved?.pages?.some(p=>!p.hidden)){
       if(saved.name==='EDGE SYSTEMS')saved.name=defaults.name;
       const recipes=saved.pages.find(p=>p.id==='blueprints');
