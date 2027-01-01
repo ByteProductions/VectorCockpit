@@ -237,9 +237,9 @@ internal sealed class DeviceScreen : IDisposable
 
     // ---- One request per connection ----
 
-    record Request(string Method, string Path, Dictionary<string, string> Headers, string Body);
+    internal record Request(string Method, string Path, Dictionary<string, string> Headers, string Body);
 
-    static async Task<Request?> Read(NetworkStream stream, CancellationToken stop)
+    internal static async Task<Request?> Read(NetworkStream stream, CancellationToken stop)
     {
         var buffer = new byte[HeaderLimit];
         int count = 0, end = -1;
@@ -276,14 +276,14 @@ internal sealed class DeviceScreen : IDisposable
         return new(first[0], first[1], headers, Encoding.Latin1.GetString(buffer, start, length));
     }
 
-    static async Task Reply(NetworkStream stream, string status, string type, byte[] body, CancellationToken stop, string extra = "")
+    internal static async Task Reply(NetworkStream stream, string status, string type, byte[] body, CancellationToken stop, string extra = "")
     {
         var head = $"HTTP/1.1 {status}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\n{extra}{Safety}Connection: close\r\n\r\n";
         await stream.WriteAsync(Encoding.Latin1.GetBytes(head), stop).ConfigureAwait(false);
         await stream.WriteAsync(body, stop).ConfigureAwait(false);
         await stream.FlushAsync(stop).ConfigureAwait(false);
     }
-    const string Safety = "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\nX-Frame-Options: DENY\r\nCross-Origin-Resource-Policy: same-origin\r\n";
+    internal const string Safety = "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\nX-Frame-Options: DENY\r\nCross-Origin-Resource-Policy: same-origin\r\n";
 
     async Task Serve(TcpClient client, string address, CancellationToken stop)
     {
@@ -514,7 +514,7 @@ internal sealed class DeviceScreen : IDisposable
         }
     }
 
-    static async Task Write(NetworkStream stream, string text, CancellationToken stop)
+    internal static async Task Write(NetworkStream stream, string text, CancellationToken stop)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(TimeSpan.FromSeconds(8));

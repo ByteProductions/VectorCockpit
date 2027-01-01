@@ -248,6 +248,11 @@ class Checks
                 for(int i=0;i<120 && view.CoreWebView2==null;i++) await Task.Delay(100);
                 if(view.CoreWebView2==null)throw new Exception("WebView2 did not initialize.");
                 CheckHidden(app);
+                // EDGE_CHECK_ONLY=stream stops the run after these.
+                await StreamChecks.Run(profile);
+                StreamChecks.Cover(profile);
+                await StreamChecks.Page(profile);
+                if(Environment.GetEnvironmentVariable("EDGE_CHECK_ONLY")=="stream"){Console.WriteLine("STREAM PASS");Environment.Exit(0);}
                 await DeviceChecks.Run(profile);
                 await Run(view.CoreWebView2);
                 var protectedBytes=File.ReadAllBytes(Path.Combine(profile,"telemetry.dpapi"));
@@ -588,7 +593,7 @@ class Checks
             })()
             ""","weapon and seat names are readable and unknown items keep their words");
         await Tap("#style");
-        await Assert("$('settings').open&&[...$('settingsNav').children].map(b=>b.textContent).join()==='Game link,Game keys,Look,Warnings,Screens,Phone or tablet,Updates'&&!$('set-look').hidden&&$('live').offsetParent===null","one settings window holds every section");
+        await Assert("$('settings').open&&[...$('settingsNav').children].map(b=>b.textContent).join()==='Game link,Game keys,Look,Warnings,Screens,Phone or tablet,Stream overlay,Updates'&&!$('set-look').hidden&&$('live').offsetParent===null","one settings window holds every section");
         await Tap("#settingsNav [data-section=set-updates]");
         await Assert("$('updates').checked","launch check is on by default");
         await Js("$('updateCheck').scrollIntoView({block:'center'})");

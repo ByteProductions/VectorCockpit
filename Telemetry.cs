@@ -29,6 +29,7 @@ public sealed class Telemetry : IDisposable
     internal GameJournal? Journal { get; init; }
     internal CounterKeys Keys { get; set; } = CounterKeys.Off;
     internal Func<string,string> KeyTap { get; set; } = CounterKeys.Tap;
+    internal StarMapCover? Map { get; init; }
     private bool catalogReady;
 
     public Telemetry(string passphrase, Action<object> send, int port = 2942)
@@ -165,17 +166,20 @@ public sealed class Telemetry : IDisposable
         }
         if(hold>10000 || (hold>0 && !holdable.Contains(name)))return;
         busy = true;
+        bool map=name=="v_starmap",taken=false;
+        if(map)Map?.Ask();
         try
         {
             var request=new TriggerGameActionRequest { ActionName=name };
             if(hold>0)request.HoldMs=hold;
             var result = await client.TriggerGameActionAsync(request, auth,
                 DateTime.UtcNow.AddSeconds(2), stop.Token);
+            taken=result.Status==TriggerGameActionStatus.Ok;
             if (!stop.IsCancellationRequested) send(new { type = "notice", message = name + " • " + result.Status });
         }
         catch (Exception e) when (e is RpcException or OperationCanceledException or ObjectDisposedException)
         { if (!stop.IsCancellationRequested) send(new { type = "notice", message = "Action failed. Check Game Telemetry Actions." }); }
-        finally { busy = false; }
+        finally { busy = false; if(map)Map?.Answer(taken); }
     }
 
     private static string? ScreenFor(ActorState? actor, VehicleState? vehicle, TurretFrame? turret)

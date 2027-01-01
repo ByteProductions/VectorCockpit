@@ -115,6 +115,59 @@ static class FeatureChecks
         await js("delete config.flightKeys;render()");
         await Assert("keyPosts.length===2&&keyPosts[1].keys.length===7","going back to the stock Flight controls reaches devices too");
         await js("host.postMessage=keyPost");
+        // Stream overlay: what the main window hands over, and its Settings section.
+        await js("""
+            window.streamPosts=[];window.streamPost=host.postMessage;host.postMessage=m=>m.type==='stream'?streamPosts.push(m):streamPost.call(host,m);
+            window.flyAs=(extra,run)=>{const was=[mode,data];mode='Live';try{
+              motion.key=null;const s=turn=>({...demo,...Object.fromEntries(['location','destination','places','contract','balance','seat','shard','journal','events','jurisdiction'].map(k=>[k,'LEAKED'])),
+                ship:'Crusader C1 Spirit',maker:'Crusader Industries',vehicleType:'Spaceship',context:'flight',stance:'Seated',landed:'Off',hull:96,shields:82,faces:[90,80,70,60],speed:328,boost:80,heading:100+turn,travel:'Idle',mode:'SCM',alerts:[],journal:null,...extra});
+              const now=performance.now();data=s(0);flightHud.reset();flightHud.sample(data,now-100);sampleMotion(data,now-100);data=s(4);flightHud.sample(data,now);sampleMotion(data,now);return run(now);
+            }finally{[mode,data]=was;motion.key=null;flightHud.reset()}};
+            window.streamKeys='live ship maker hull shields spool aim faces turn climb surge thrust boosting standby phase speed boost tint alert sample'.split(' ');
+            """);
+        await Assert("flyAs({},now=>{const v=streamOverlay.values(now),t=JSON.stringify(v);return v.live===true&&v.ship==='Spirit'&&v.maker==='Crusader'&&v.speed===328&&v.tint==='#78cbff'&&!t.includes('LEAKED')&&Object.keys(v).every(k=>streamKeys.includes(k))})","the stream message holds only approved values");
+        await Assert("flyAs({travel:'Traveling',destination:'LEAKED',distance:5000,eta:9},now=>{const v=streamOverlay.values(now);return v.phase==='travel'&&v.speed===null&&!JSON.stringify(v).includes('LEAKED')&&!('distance' in v)&&!('eta' in v)})&&flyAs({travel:'Aligning',spool:40,calibration:20},now=>{const v=streamOverlay.values(now);return v.phase==='align'&&v.spool===40&&v.aim===20})","a jump is sent without its place, distance or time");
+        await Assert("flyAs({ship:'My secret name',maker:null},now=>{const v=streamOverlay.values(now);return v.ship==='Ship'&&!JSON.stringify(v).includes('secret')})","an unknown ship has no name on stream");
+        await Assert("fleet.rows.length>50&&fleet.rows.every(r=>/^[\\p{L}0-9 .'-]{1,40}$/u.test(r.label)&&fleet.lookup(r.label)?.label===r.label)&&brands.list.every(b=>/^[A-Za-z0-9 .'-]{1,40}$/.test(b[0]))","every ship and maker name passes the stream's letter check");
+        await Assert("flyAs({},now=>{const v=streamOverlay.values(now);return v.turn>0&&!('heading' in v)&&!('climb_rate' in v)})&&flyAs({},now=>{motion.turn=0;return streamOverlay.values(now).turn===0})","the ship's turn is sent and its heading is not");
+        await Assert("flyAs({radar:60,climb:-60},now=>streamOverlay.values(now).alert==='')&&flyAs({radar:450,climb:-60},now=>streamOverlay.values(now).alert==='')&&flyAs({alerts:[0,0,0,0,0,0,0,0,5,0]},now=>streamOverlay.values(now).alert==='hit')&&flyAs({hull:20},now=>streamOverlay.values(now).alert==='hull')","ground warnings stay private and hits are sent");
+        await Assert("flyAs({radar:60,climb:-60,hull:20},now=>streamOverlay.values(now).alert==='hull')&&flyAs({radar:450,climb:-60,alerts:[0,0,0,0,0,0,0,0,5,0]},now=>streamOverlay.values(now).alert==='hit')","a private warning does not hide one that viewers may see");
+        await Assert("[30,70,120,200,290].every(c=>flyAs({climb:c},now=>streamOverlay.values(now).climb*4%1===0))&&flyAs({climb:200},now=>streamOverlay.values(now).climb>0)","the climb is sent in rough steps, so vertical speed cannot be worked out");
+        await Assert("['power','shieldGen','emitters'].every(k=>flyAs({[k]:'Off'},now=>streamOverlay.values(now).standby===true))&&flyAs({},now=>streamOverlay.values(now).standby===false)","shields switched off are not sent as shields lost");
+        await Assert("flyAs({ship:'Drake Cutlass Black',boost:0},now=>streamOverlay.values(now).boost===null)&&flyAs({ship:'Drake Cutlass Black',boost:60},now=>streamOverlay.values(now).boost===60)&&flyAs({ship:'Drake Cutlass Black',boost:0},now=>streamOverlay.values(now).boost===0)","an empty boost reading counts only after the ship has shown a charge");
+        await Assert("[{context:'foot'},{stance:'Standing'},{vehicleType:'Ground'},{ship:null}].every(x=>flyAs(x,now=>JSON.stringify(streamOverlay.values(now))==='{\"live\":false}'))&&JSON.stringify(streamOverlay.values(performance.now()))==='{\"live\":false}'","on foot, out of the seat, on the ground and in the demo nothing else is sent");
+        await js("streamOverlay.receive({on:false});streamPosts.length=0;flyAs({},now=>streamOverlay.sample(now))");
+        await Assert("!streamPosts.length","nothing is sent while the overlay is off");
+        await js("streamOverlay.receive({on:true,link:'http://127.0.0.1:2944/AB/',ship:true,speed:true,alerts:true});streamPosts.length=0;flyAs({},now=>streamOverlay.sample(now))");
+        await Assert("streamPosts.length===1&&streamPosts[0].action==='values'&&streamPosts[0].values.live===true","values are sent while it is on");
+        await js("settingsView.open('set-stream');streamOverlay.receive({on:false,link:null,ship:true,speed:true,alerts:true})");
+        await Assert("$('set-stream').offsetHeight>0&&!$('streamOn').checked&&$('streamReady').hidden","the stream section starts switched off");
+        await js("streamPosts.length=0");
+        await Tap("#streamOn");
+        await js("streamOverlay.receive({on:true,link:'http://127.0.0.1:2944/AB/',ship:true,speed:true,alerts:true,watching:false})");
+        await Assert("streamPosts.length===1&&streamPosts[0].action==='on'&&!$('streamReady').hidden&&$('streamLink').textContent==='http://127.0.0.1:2944/AB/'&&$('streamState').textContent==='Waiting for OBS'","switching it on shows the link");
+        await js("streamPosts.length=0");
+        await Tap("#streamCopy");await Tap("#streamNew");await Tap("#streamSpeed");
+        await Assert("streamPosts.map(p=>p.action).join()==='copy,new,choose'&&JSON.stringify([streamPosts[2].ship,streamPosts[2].speed,streamPosts[2].alerts])==='[true,false,true]'","copy, new link and each choice reach the PC app once");
+        await js("streamPosts.length=0;streamOverlay.receive({on:true,link:'x',watching:true,ship:true,speed:true,alerts:true})");
+        await js("$('streamTry').scrollIntoView({block:'center'})");await Tap("#streamTry");
+        await Task.Delay(500);
+        await Assert("streamPosts.length>1&&streamPosts.every(p=>p.values.live&&p.values.sample===true&&Object.keys(p.values).every(k=>streamKeys.includes(k)))&&$('streamTry').textContent.includes('Stop')&&$('streamState').textContent==='OBS is connected'","a marked sample can be shown without flying");
+        await js("flyAs({context:'foot'},now=>streamOverlay.sample(now));window.stillSample=streamPosts.at(-1).values.sample;flyAs({},now=>streamOverlay.sample(now))");
+        await Assert("stillSample===true&&!streamPosts.at(-1).values.sample&&!$('streamTry').textContent.includes('Stop')","real flying ends the sample at once");
+        await js("streamPosts.length=0;window.streamSaid=more=>streamOverlay.receive({on:true,link:'x',ship:true,speed:true,alerts:true,cover:true,covered:null,keys:['F2'],...more});streamSaid()");
+        await Assert("$('streamCover').checked&&$('streamKey').textContent==='Watching F2'&&$('streamHold').textContent==='Cover the stream now'&&$('streamCovered').hidden","the star map cover shows the key it watches");
+        await js("$('streamHold').scrollIntoView({block:'center'})");await Tap("#streamHold");await js("$('streamCover').scrollIntoView({block:'center'})");await Tap("#streamCover");
+        await Assert("streamPosts.map(p=>p.action).join()==='hold,choose'&&streamPosts[1].cover===false","covering by hand and switching the cover off reach the PC app");
+        await js("streamPosts.length=0;streamSaid({covered:'map'})");
+        await Assert("$('streamHold').textContent==='Clear the cover'&&!$('streamCovered').hidden","a covered stream is shown on the dash");
+        await js("$('streamCovered').click()");await js("$('streamHold').scrollIntoView({block:'center'})");await Tap("#streamHold");
+        await Assert("streamPosts.map(p=>p.action).join()==='clear,clear'","either button clears it");
+        await js("streamSaid({keys:[]})");
+        await Assert("$('streamKey').textContent.includes('cannot watch')&&$('streamKey').className==='caution'&&$('streamCovered').hidden","a key that cannot be watched is explained");
+        await js("streamOverlay.receive({on:false,problem:'Port 2944 is in use by another program.',ship:true,speed:true,alerts:true})");
+        await Assert("$('streamProblem').textContent.includes('2944')&&[...$('set-stream').querySelectorAll('button,label,p')].every(e=>e.scrollWidth<=e.clientWidth+1)","a taken port is explained");
+        await js("host.postMessage=streamPost;$('settings').close()");
         foreach(var kind in new[]{"female","male"})
             foreach(var cue in new[]{"incoming","missile","pullup","terrain","hull","shields","oxygen","hit","proximity","jump","boostlow","boostout","service"})
                 if(Cockpit.Phrase(cue) is not {Length:>0}||!File.Exists(Path.Combine(AppContext.BaseDirectory,"ui","voice",kind,cue+".mp3")))throw new Exception("Missing voice clip "+kind+" "+cue);

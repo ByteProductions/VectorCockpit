@@ -572,7 +572,8 @@ function sketch(row){
  return polygons.map(({vertices,tone})=>({tone,vertices:vertices.map(pt=>pt.map(c=>c*scale))}));
 }
 function lookup(name){
- const row=identify(name);
+ // The stream overlay knows a hull only by our own label.
+ const row=rows.find(r=>r.label===name)||identify(name);
  if(!row)return null;
  if(!row.faces)row.faces=sketch(row);
  return row;

@@ -19,6 +19,8 @@ public sealed class Cockpit : Window
     Rect previous;
     readonly PanelLayout layout;
     readonly DeviceScreen? devices;
+    readonly StreamOverlay? stream;
+    readonly StarMapCover? map;
     bool pairing;
     PanelPosition? normal;
     bool restored, voiceFailed;
@@ -63,6 +65,9 @@ public sealed class Cockpit : Window
         if(main==null){
             devices=new DeviceScreen(directory,Path.Combine(AppContext.BaseDirectory,"ui"),testProfile==null?null:System.Net.IPAddress.Loopback,testProfile==null?DeviceScreen.DefaultPort:0);
             devices.Changed+=()=>Dispatcher.BeginInvoke(ShowDevices);
+            map=testProfile==null?StarMapCover.Live(KeyHints.LiveStarMap):null;
+            stream=new StreamOverlay(directory,Path.Combine(AppContext.BaseDirectory,"ui"),testProfile==null?StreamOverlay.DefaultPort:0,map);
+            stream.Changed+=()=>Dispatcher.BeginInvoke(ShowStream);
             // The same call as a button in this window, so game buttons must be enabled here first.
             devices.Pressed+=p=>Dispatcher.BeginInvoke(async ()=>{
                 if(session is {} live&&source=="Live"&&p.Connection==generation)await live.TriggerAsync(p.Name,p.Hold,p.Suit);
@@ -142,11 +147,16 @@ public sealed class Cockpit : Window
             ready=false;
             if(tab!=null)main?.panels.Remove(tab);
             foreach(var child in panels.Values.ToArray())child.Close();
-            session?.Dispose(); session = null; devices?.Dispose(); view.Dispose();
+            session?.Dispose(); session = null; devices?.Dispose(); stream?.Dispose(); map?.Dispose(); view.Dispose();
         };
     }
 
     void Notice(string info)=>view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new {type="notice",info}));
+
+    void ShowStream()
+    {
+        if(ready&&stream!=null)view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(stream.Status()));
+    }
 
     void ShowDevices()
     {
@@ -360,7 +370,7 @@ public sealed class Cockpit : Window
         {
             case "startup":
                 ready=true;
-                if(main==null){LinkStatus(startup:true);KeepOnTop(layout.MainOnTop);}
+                if(main==null){ShowStream();LinkStatus(startup:true);KeepOnTop(layout.MainOnTop);}
                 else {SyncPanel();ReportTop();}
                 break;
             case "popout": PopOut(m.GetProperty("id").GetString()??"",m.GetProperty("label").GetString()??""); break;
@@ -378,6 +388,21 @@ public sealed class Cockpit : Window
                 else if(wanted is "on" or "off")devices.Turn(wanted=="on");
                 else if(wanted=="remove")devices.Remove(m.GetProperty("id").GetString()??"");
                 ShowDevices();
+                break;
+            case "stream" when stream != null:
+                switch(m.GetProperty("action").GetString()){
+                    case "values": stream.Show(m.GetProperty("values")); break;
+                    case "on": stream.Turn(true); break;
+                    case "off": stream.Turn(false); break;
+                    case "new": stream.NewLink(); break;
+                    case "choose": stream.Choose(m.GetProperty("ship").GetBoolean(),m.GetProperty("speed").GetBoolean(),m.GetProperty("alerts").GetBoolean(),m.GetProperty("cover").GetBoolean()); break;
+                    case "hold": stream.Cover(true); break;
+                    case "clear": stream.Cover(false); break;
+                    case "copy" when testProfile==null&&stream.Link is {} link:
+                        try { System.Windows.Clipboard.SetText(link); }
+                        catch(System.Runtime.InteropServices.ExternalException) { Notice("The clipboard is busy. Try again."); }
+                        break;
+                }
                 break;
             case "flightKeys" when devices != null:
                 devices.ShowKeys(m.GetProperty("keys").EnumerateArray().Take(16).Select(k=>k.ValueKind==JsonValueKind.String?k.GetString():null));
@@ -439,6 +464,7 @@ public sealed class Cockpit : Window
                     break;
                 }
                 var next = session = new Telemetry(phrase, Send, port){
+                    Map=map,
                     Journal=m.TryGetProperty("journal",out var journal) && journal.ValueKind==JsonValueKind.True
                         ? new GameJournal(testProfile==null ? GameJournal.LivePath : Path.Combine(testProfile,"Game.log")) : null
                 };

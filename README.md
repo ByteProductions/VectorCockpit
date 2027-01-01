@@ -88,6 +88,10 @@ The power bars above show Demo values. In a live session you can see which syste
 
 Show the dash on your own phone, tablet or second PC at home. Open **Settings → Phone or tablet**, scan the code and tap **Connect this device**. It can press the same ship buttons as your PC once **Enable game buttons** is on there. It is off until you switch it on. You can also [add it to the home screen](GUIDE.md#phone-tablet-or-second-pc).
 
+### Stream overlay
+
+Add Vector to your stream through an OBS **Browser** source: your ship with live shields, speed and alerts on a see-through background. Your location, destination, height and money are never sent to it. Turn it on under **Settings → Stream overlay**. [See what viewers get](GUIDE.md#stream-overlay-for-obs).
+
 ### On Foot
 
 ![Suit display with low oxygen in yellow, an unsafe atmosphere in red and a logged arm injury](docs/vector-on-foot.png)

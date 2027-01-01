@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="vector.css">
 <link rel="stylesheet" href="suit.css">
 <link rel="stylesheet" href="flight.css">
+<script defer src="readings.js"></script>
 <script defer src="flight.js"></script>
 <script defer src="airframe.js"></script>
 <script defer src="fleet.js"></script>
@@ -26,6 +27,7 @@
 <script defer src="brands.js"></script>
 <script defer src="settings.js"></script>
 <script defer src="devices.js"></script>
+<script defer src="overlay.js"></script>
 <script defer src="header.js"></script>
 <script defer src="voice.js"></script>
 <script defer src="cockpit.js"></script>
@@ -138,7 +140,7 @@
   <section id="orderList"></section>
 </dialog>
 <dialog id="entry"><h2 id="entryTitle"></h2><div id="inputs" class="fields"></div><div id="orderTotals" hidden></div><p id="entryError"></p><div class="row"><button data-close>Cancel</button><button id="record" class="primary">Save</button></div></dialog>
-<footer><span id="status"></span><span id="systemState"></span><strong id="flightWarning" role="status" hidden></strong><div id="annunciators"></div><button id="updateReady" hidden></button><button id="refineryReady" aria-live="polite" hidden></button><div id="summary"></div><span id="stats"></span><time></time></footer>
+<footer><span id="status"></span><span id="systemState"></span><strong id="flightWarning" role="status" hidden></strong><div id="annunciators"></div><button id="streamCovered" hidden>Stream covered &middot; Clear</button><button id="updateReady" hidden></button><button id="refineryReady" aria-live="polite" hidden></button><div id="summary"></div><span id="stats"></span><time></time></footer>
 <div id="alertBanner" aria-hidden="true" hidden><span></span></div>
 <dialog id="forgetLink"><h2>Forget saved link?</h2><p>This deletes the encrypted telemetry passphrase saved by Vector Cockpit for this Windows account. Your current connection and game settings stay unchanged.</p><div class="row"><button data-close autofocus>Cancel</button><button id="forgetYes">Forget passphrase</button></div></dialog>
 <dialog id="deckDialog">
@@ -208,6 +210,28 @@
     <h3>Your devices</h3>
     <p id="deviceEmpty">None yet.</p><div id="deviceList"></div>
     <p>Opens in the browser of a phone, tablet or second PC on the same home network. A connected device can press the same ship buttons as this PC while <b>Enable game buttons</b> is on here. Nothing goes over the internet. The link is not encrypted, so use it only on a network you trust. If Windows asks about the firewall, allow private networks.</p>
+  </section>
+  <section id="set-stream" data-name="Stream overlay" data-host>
+    <label class="check"><input type="checkbox" id="streamOn">Show Vector on my stream</label>
+    <p id="streamProblem" class="caution" role="status"></p>
+    <div id="streamReady" hidden>
+      <p>In OBS, add a <b>Browser</b> source, paste this link and set it to 1920 x 1080. If it stays blank, press <b>Refresh</b> on the source.</p>
+      <strong id="streamLink"></strong>
+      <div class="row"><button id="streamCopy">Copy link</button><button id="streamNew">New link</button><span id="streamState" role="status"></span></div>
+      <p>A new link stops the old one, so paste it into OBS again. Do not show the link on stream.</p>
+      <h3>Show viewers</h3>
+      <label class="check"><input type="checkbox" id="streamShip">Ship and shields</label>
+      <label class="check"><input type="checkbox" id="streamSpeed">Speed and boost</label>
+      <label class="check"><input type="checkbox" id="streamAlerts">Alerts</label>
+      <h3>Star map</h3>
+      <label class="check"><input type="checkbox" id="streamCover">Cover the stream while my star map is open</label>
+      <p id="streamKey"></p>
+      <p>The cover hides everything below Vector in OBS, so keep Vector at the top of the source list. It can appear a moment after the map does. If Vector is not sure the map is closed, the cover stays until you clear it.</p>
+      <div class="row"><button id="streamHold">Cover the stream now</button></div>
+      <h3>Sample</h3>
+      <div class="row"><button id="streamTry">Show a sample for 30 seconds</button></div>
+    </div>
+    <p>Your location, destination, height, heading, contracts and money are never sent. Your game video can still show them. The overlay is silent and works only on this PC.</p>
   </section>
   <section id="set-updates" data-name="Updates" data-host>
     <label class="check"><input type="checkbox" id="updates">Check GitHub for a new version at launch</label>

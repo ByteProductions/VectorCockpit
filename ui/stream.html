@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Vector Cockpit stream overlay</title>
+<link rel="stylesheet" href="flight.css">
+<link rel="stylesheet" href="stream.css">
+<script defer src="readings.js"></script>
+<script defer src="flight.js"></script>
+<script defer src="airframe.js"></script>
+<script defer src="fleet.js"></script>
+<script defer src="hud.js"></script>
+<script defer src="stream.js"></script>
+</head>
+<body>
+<div id="cover"><b id="coverText"></b><small>Vector Cockpit</small></div>
+<div id="sample" hidden>Sample</div>
+<section id="alert"><b id="alertText"></b><small id="alertNote"></small></section>
+<section id="ship">
+  <div id="scope"></div>
+  <div class="plate">
+    <b id="name"></b><small id="maker"></small>
+    <div class="line"><span>Hull</span><b id="hull"></b></div><div class="bar"><i id="hullBar"></i></div>
+    <div class="line"><span>Shields</span><b id="shields"></b></div><div class="bar charge"><i id="shieldBar"></i></div>
+  </div>
+</section>
+<section id="pace" class="plate">
+  <div class="fast"><b id="speed"></b><small id="unit">m/s</small></div>
+  <div class="line"><span>Boost</span><b id="boost"></b></div><div class="bar"><i id="boostBar"></i></div>
+</section>
+</body>
+</html>

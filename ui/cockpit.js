@@ -51,10 +51,8 @@ function save(){
   try {localStorage.setItem(key,JSON.stringify(config))} catch {notify('Layout could not be saved to this profile.')}
   render();
 }
-const escapeText = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const title = p => p.label || groups[p.kind] || fields[p.kind]?.[0] || 'Panel';
 const fmt = (v,k) => typeof v==='number' ? v.toLocaleString('en-US',{maximumFractionDigits:['pressure','gravity','temperature','gforce','climb','outside','radiation','loss','density','gpu','frameMs','mainMs','renderMs'].includes(k)?3:0}) : escapeText(v||'—');
-const pct = v=> Math.max(0,Math.min(100,v||0));
 const icons = {
   personal:'M10 1a4 4 0 1 0 .01 8A4 4 0 0 0 10 1M2 18v-2q8-10 16 0v2Z',
   oxygen:'M10 2a8 8 0 1 1-.1 0M10 6v8M6 10h8',
@@ -86,17 +84,6 @@ const icons = {
 };
 // Use the same whole percentages the HUD displays. Missing telemetry is not zero.
 const reserves=new Set(['health','oxygen','food','water','hull','shields','hydrogen','quantum','boost']);
-function levelTone(n){
-  if(!Number.isFinite(n))return '';
-  const percent=Math.round(n);
-  return percent<20?'levelCritical':percent<50?'levelLow':'';
-}
-// NAV can take the shield system offline. Keep charge and power readings independent.
-function navShieldsOff(s=data){
-  const shld=s.alerts?.[3];
-  return s.mode==='Navigation'&&s.shields===0&&(s.faces||[]).every(n=>n===0)&&
-    !(shld>=3)&&(shld===2||s.shieldGen==='Off'||s.emitters==='Off');
-}
 const shieldLabel=()=>navShieldsOff()?'Shields · NAV':'Shields';
 const shieldTone=n=>navShieldsOff()?'shieldStandby':levelTone(n);
 function readingTone(k){
@@ -494,6 +481,7 @@ function retrySaved(){
   }
   if(envelope.type==='top'){windowTop.receive(envelope.value);return}
   if(envelope.type==='flightKeys'){flightKeys.receive(envelope.keys);refresh();return}
+  if(envelope.type==='stream'){streamOverlay.receive(envelope);return}
   if(envelope.type==='devices'){deviceScreen.receive(envelope);return}
   if(envelope.type==='instrument'&&!pinned){openInstrument(envelope.display);return}
   if(envelope.type==='update'){showUpdate(envelope);return}
@@ -539,7 +527,7 @@ function retrySaved(){
     service.sample(data,now);
     if(cue)voice.say(cue);
     decks.sync();
-    suitHud.sample(now);sampleDoors(now);updateLockCheck();sampleMotion(data,now);followContext();refresh();
+    suitHud.sample(now);sampleDoors(now);updateLockCheck();sampleMotion(data,now);streamOverlay.sample(now);followContext();refresh();
   }
   if(m.type==='points'){points=m.points;drawInventory()}
   if(m.type==='actions'){
@@ -552,6 +540,7 @@ function retrySaved(){
   if(m.type==='offline'){
     const retry=m.retry&&savedLink&&retryableLink;
     setSource('Offline',m.message);
+    streamOverlay.sample(performance.now());
     if(retry)retryTimer=setTimeout(retrySaved,10000);else notify(m.message);
   }
   if(m.type==='notice'){
@@ -599,6 +588,7 @@ windowTop.init();
 voice.init();
 settingsView.init();
 deviceScreen.init();
+streamOverlay.init();
 tick();setInterval(tick,1000);
 setSource('Demo');
 send('startup');

@@ -25,7 +25,7 @@ html=cut(html,'<dialog id="forgetLink">','<dialog id="deckDialog">');
 html=cut(html,'  <section id="set-connection"','  <section id="set-look"');
 html=cut(html,'  <section id="set-devices"','  <section id="set-updates"');
 html=cut(html,'  <div id="linkBar">','</dialog>\n<dialog id="updateView">');
-html=html.replace('<script defer src="devices.js"></script>\n','');
+html=html.replace('<script defer src="devices.js"></script>\n<script defer src="overlay.js"></script>\n','');
 html=cut(html,'<dialog id="inventory">','<dialog id="confirmAction">');
 html=html.replace('<title>Vector Cockpit</title>','<title>Vector Cockpit · Simulation</title>')
   .replace('<button id="inspect">Inspect game</button>','')
@@ -45,7 +45,7 @@ for(const [,name] of html.matchAll(/(?:src|href)="([\w-]+\.(?:js|css))"/g)){
     s=cut(s,"window.addEventListener('storage'", "$('grid').addEventListener");
     s=cut(s,'// Set only on a paired phone','const fields =','const remote=null;\n');
     s=cut(s,'if(remote){$(',null);
-    s=s.replace('deviceScreen.init();\n','');
+    s=s.replace('deviceScreen.init();\nstreamOverlay.init();\n','');
     s=s.replace("$('phrase').value=''; ",'').replace("'palette','inventory'","'palette'")
       .replace("send('startup');",'startDemo();');
   }

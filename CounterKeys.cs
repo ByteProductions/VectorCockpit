@@ -43,6 +43,13 @@ internal sealed record CounterKeys(string Decoy, string Noise, Dictionary<string
     [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code,uint type);
     [DllImport("user32.dll")] static extern uint SendInput(uint count,Input[] inputs,int size);
 
+    internal static int Code(string key)=>key.Length==1?key[0]:111+int.Parse(key.AsSpan(1));
+    internal static bool GameInFront()
+    {
+        var window=GetForegroundWindow();
+        return window!=IntPtr.Zero&&GetWindowThreadProcessId(window,out int pid)!=0&&IsGameWindow(window,pid);
+    }
+
     internal static bool IsGameWindow(IntPtr window,int pid)
     {
         try{
@@ -58,7 +65,7 @@ internal sealed record CounterKeys(string Decoy, string Noise, Dictionary<string
         const string focus="Keep Star Citizen in front to use assigned keys.";
         if(window==IntPtr.Zero||GetWindowThreadProcessId(window,out int pid)==0)return focus;
         if(!IsGameWindow(window,pid))return focus;
-        int code=key.Length==1?key[0]:111+int.Parse(key.AsSpan(1));
+        int code=Code(key);
         if(new[]{16,17,18,91,92,code}.Any(k=>GetAsyncKeyState(k)<0))return "Release modifiers and the assigned key first.";
         var scan=(ushort)MapVirtualKeyW((uint)code,0);
         if(scan==0||GetForegroundWindow()!=window)return focus;

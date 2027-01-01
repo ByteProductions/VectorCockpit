@@ -15,11 +15,11 @@ const quantumField='<svg class="quantumField" aria-hidden="true" viewBox="-320 -
 // The game can leave the light on with nothing in flight, so an unchanged light counts as current for a minute.
 const missileLimit=60000;
 function flightMonitor(){
-  let last, warning, nextSpeech=0;
+  let last, warning, shareable='', nextSpeech=0;
   let trip, arrival, cut, shieldsLost=false, since=0, launched=false, low='', lit=null, charge=null;
   const changes=new Map(), spoken=new Map(), bursts=new Map();
   function reset(){
-    last=warning=null;changes.clear();spoken.clear();bursts.clear();nextSpeech=0;
+    last=warning=null;shareable='';changes.clear();spoken.clear();bursts.clear();nextSpeech=0;
     trip=arrival=cut=null;shieldsLost=launched=false;low='';
   }
   // True while the light is new. Coming on, turning major or starting to flash restarts the minute.
@@ -47,9 +47,9 @@ function flightMonitor(){
   // Like the missile light, this outlives a reset. A new ship starts over.
   function draining(s){
     if(charge?.ship!==s.ship)charge={ship:s.ship,seen:false,level:''};
-    const ready=config.boostAlerts!==false&&s.landed!=='On'&&s.power!=='Off'&&s.engines!=='Off'&&Number.isFinite(s.boost);
+    const ready=s.landed!=='On'&&s.power!=='Off'&&s.engines!=='Off'&&Number.isFinite(s.boost);
     if(ready&&s.boost>=30)charge.seen=true;
-    charge.level=!ready||!charge.seen?'':
+    charge.level=!ready||!charge.seen||config.boostAlerts===false?'':
       s.boostLocked||s.boost<=(charge.level==='boostout'?5:1)?'boostout':s.boost<(charge.level?30:25)?'boostlow':'';
     return charge.level;
   }
@@ -144,9 +144,11 @@ function flightMonitor(){
     launched=missile===2&&(launched||s.alerts[9]===5);
     low=sinking(s);
     const boost=draining(s);
-    const previous=warning;
+    const previous=warning,cutShort=broken(s,now);
+    // For the stream overlay: the same order without the warnings that hint at where the player is.
+    shareable=missile?launched?'incoming':'missile':s.hull!=null&&s.hull<=25?'hull':cutShort?'jump':shieldsLost?'shields':hit?'hit':'';
     warning=missile?[launched?'incoming':'missile',launched?'Incoming missile':'Missile lock',missile]:low==='pullup'?['pullup','Pull up',2]:(
-      s.hull!=null&&s.hull<=25?['hull','Hull critical',2]:broken(s,now)||(
+      s.hull!=null&&s.hull<=25?['hull','Hull critical',2]:cutShort||(
       shieldsLost?['shields','Shields down',2]:suffocating(s)||(
       low?['terrain','Terrain',1]:hit?['hit','Projectile hit',hit]:prox?['proximity','Proximity',prox]:
       boost?[boost,boost==='boostout'?'Boost depleted':'Boost low',1]:light?['light','Missile light still on',1]:null)));
@@ -193,7 +195,7 @@ function flightMonitor(){
       }
     }
   }
-  return {sample,reset,draw,arrived:()=>arrival?.to||null,speed:jumpSpeed,
+  return {sample,reset,draw,shareable:()=>shareable,charged:s=>charge?.ship===s.ship&&charge.seen,arrived:()=>arrival?.to||null,speed:jumpSpeed,
     cut:()=>cut?{to:cut.to,done:cut.done,why:cut.why}:null,
     trip:()=>trip?.seen&&trip.start>0&&trip.left!=null?100*(1-trip.left/trip.start):null};
 }

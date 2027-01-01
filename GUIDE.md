@@ -183,7 +183,7 @@ The **Refinery ready** badge appears in the footer of every open dashboard windo
 
 - Select **Edit panels**, then tap a panel to change its widget, label, size or position. The miniature grid lets you tap a starting cell. Gray cells are in use. Red indicates an invalid placement.
 - Drag onto free space or swap two equal-sized panels. **Hide panel** keeps it in **+ Panel** on that tab. Tap **Done** after editing.
-- **Settings.** The sliders icon opens every setting in one window: Game link, Game keys, Look, Warnings, Screens, Phone or tablet, and Updates. Tapping **Demo** or **Live** opens it at Game link. Changes save as you make them, except on Game link and Game keys, which start when you tap **Connect** or **Save and reconnect**.
+- **Settings.** The sliders icon opens every setting in one window: Game link, Game keys, Look, Warnings, Screens, Phone or tablet, Stream overlay, and Updates. Tapping **Demo** or **Live** opens it at Game link. Changes save as you make them, except on Game link and Game keys, which start when you tap **Connect** or **Save and reconnect**.
 - For more space open **Settings → Screens → + New tab**, then select the new tab. Choose **Custom readings** for any four supported fields. Individual readings with a scale can use a number, dial or bar. Speed and G-force dials use visual reference scales of 1,400 m/s and 12 G. Numeric readings can exceed those scales.
 - For a 12-hour or 24-hour clock, open **Settings → Look** and set **Clock**. Log, injury and order times follow it.
 - For easier reading, open **Settings → Look** and set **Text size** to 115% or 130%. Labels, lists and buttons grow in every window. Large readings such as speed and the header controls keep their size, and text in tight panels grows only as far as it fits.
@@ -224,9 +224,44 @@ The icon points to your PC's address, so add it again if your router changes tha
 
 Codes work once, for up to five minutes, while that section is open. Up to ten devices can connect. The link is not encrypted, so someone already on your network could read it and press buttons as your device. Use it only on a network you trust.
 
+## Stream overlay for OBS
+
+Show your ship, shields, speed and alerts on your stream with a see-through overlay. It moves with your ship, flares on the side that is hit and fills its rings as you line up a jump. It is off until you switch it on.
+
+1. Open **Settings → Stream overlay** and turn on **Show Vector on my stream**.
+2. Tap **Copy link**. In OBS, add a **Browser** source, paste the link and set the size to 1920 x 1080.
+3. Tap **Show a sample for 30 seconds** to place it without flying. Made-up numbers are marked **Sample** on the picture.
+
+Under **Show viewers**, switch off any part you do not want: **Ship and shields**, **Speed and boost** or **Alerts**.
+
+### Hide your star map
+
+Vector can cover the stream while your star map is open. The cover says **Star map open**, and your ship and speed stay on top of it.
+
+- It is on with the overlay. Switch it off under **Settings → Stream overlay → Star map**.
+- Keep Vector at the top of the source list in OBS. The cover hides only what is below it, in scenes that include Vector.
+- The game does not report that the map is open. Vector watches your star map key, normally **F2**, and **Esc**, only while the game is in front. It also covers when you use Vector's own **Star map** button.
+- It cannot see a map opened another way, such as from the mobiGlas, with a joystick button or with a key combination. Use **Cover the stream now** for those.
+- The map can show for a moment before the cover appears. Before you rely on it, make a short recording and look for the map.
+- When Vector is not sure the map is closed, the cover stays. Tap **Stream covered · Clear** at the bottom of the dash.
+
+### What viewers see
+
+- **Sent:** ship type, maker, hull, shields, speed, boost, how the ship leans, jump progress, and alerts for hits, shields down, hull critical, missiles and jumps.
+- **Never sent:** your location, destination, distance, arrival time, height, heading, contracts, money, CrimeStat, names, server or session log. Pull up, Terrain, Proximity and Oxygen warnings are left out because they hint at where you are.
+- **Your game video is separate.** It can still show your location or chat, and viewers can hear any warning Vector speaks if OBS records its sound.
+- The overlay fades out on foot, in a ground vehicle, or when readings stop.
+
+### Good to know
+
+- **Sound.** The overlay is silent. Vector's spoken warnings reach viewers through **Desktop Audio** in OBS, like any other program on your PC.
+- **Delay.** Use **Stream Delay** in OBS under **Settings → Advanced**. It holds back picture and sound together.
+- **Blank in OBS?** Start Vector, then press **Refresh** on the source. After that it returns by itself when Vector restarts.
+- **New link** stops the old link at once. Use it if the link was shown on stream. The link works only on this PC.
+
 ## Privacy and support
 
-- **Game connection.** Telemetry stays on your PC over `127.0.0.1:2942`, unless you turn on **Phone or tablet** to use it on your own devices at home. Readings and button presses go straight across your home network on port 2943, never through the internet, and leave out your passphrase. The app does not capture the game screen, upload logs or write game files. The optional LIVE log reader keeps summaries in memory during the connection.
+- **Game connection.** Telemetry stays on your PC over `127.0.0.1:2942`, unless you turn on **Phone or tablet** to use it on your own devices at home. Readings and button presses go straight across your home network on port 2943, never through the internet, and leave out your passphrase. **Stream overlay** is also off by default. It gives OBS on the same PC a short list of readings on port 2944 and nothing else. The app does not capture the game screen, upload logs or write game files. The optional LIVE log reader keeps summaries in memory during the connection.
 - **Local storage.** Layouts, planner entries, cached recipes and preferences stay in `%LOCALAPPDATA%\EdgeSystems` for compatibility with earlier builds. **Remember on this PC** protects the passphrase with Windows DPAPI for your account. Use **Forget link** to remove it. To reset all settings, close the app and move that folder aside. Keep backups private.
 - **Update check.** At launch, and when you tap **Check now**, the app asks GitHub for the public Vector Cockpit release list. GitHub sees your IP address and the app name. No install ID, game data or usage is sent, and nothing is downloaded or installed by itself. Turn it off under **Settings → Updates → Check GitHub for a new version at launch**. The download total shown there is GitHub's own count of release ZIPs, not a count of people or active installs.
 - **Optional downloads.** Updating blueprints or looking up missions contacts [Star Citizen Wiki](https://api.star-citizen.wiki/blueprints). The service sees your IP address and the requested page number or public blueprint ID. Searches and tracked recipes stay local.
