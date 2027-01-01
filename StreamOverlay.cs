@@ -1,6 +1,5 @@
 using System.IO;
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -28,14 +27,14 @@ internal sealed class StreamOverlay : IDisposable
     string latest = Hidden;
     DateTime shownAt;
     TaskCompletionSource next = Fresh();
-    TcpListener? listener;
-    CancellationTokenSource? running, viewers;
+    readonly LocalServer server;
+    CancellationTokenSource? viewers;
     string? problem;
-    int connections, watching;
+    int watching;
     bool disposed;
 
     internal event Action? Changed;
-    internal string? Address { get; private set; }
+    internal string? Address => server.Address;
     internal string? Link => Address == null ? null : $"http://{Address}/{settings.Key}/";
 
     internal StreamOverlay(string directory, string ui, int port = DefaultPort, StarMapCover? map = null)
@@ -43,6 +42,7 @@ internal sealed class StreamOverlay : IDisposable
         this.map = map ?? new(() => [], _ => false, () => false, () => false, () => 0);
         path = Path.Combine(directory, "stream.json");
         this.ui = ui; this.port = port;
+        server = new(MaxConnections, IPAddress.IsLoopback, Serve);
         try
         {
             if (File.Exists(path) && new FileInfo(path).Length < 4096 &&
@@ -70,7 +70,7 @@ internal sealed class StreamOverlay : IDisposable
     {
         lock (gate)
         {
-            if (disposed || on && listener != null) return;
+            if (disposed || on && Address != null) return;
             settings = settings with { On = on };
             Stop();
             problem = null;
@@ -89,7 +89,7 @@ internal sealed class StreamOverlay : IDisposable
         {
             settings = settings with { Key = NewKey() };
             viewers?.Cancel();
-            viewers = running == null ? null : CancellationTokenSource.CreateLinkedTokenSource(running.Token);
+            viewers = Address == null ? null : CancellationTokenSource.CreateLinkedTokenSource(server.Running);
             Save();
         }
         Changed?.Invoke();
@@ -136,7 +136,7 @@ internal sealed class StreamOverlay : IDisposable
     {
         lock (gate)
         {
-            if (listener == null) return;
+            if (Address == null) return;
             latest = JsonSerializer.Serialize(Clean(values, settings.Ship, settings.Speed, settings.Alerts));
             shownAt = DateTime.UtcNow;
             Wake();
@@ -204,92 +204,48 @@ internal sealed class StreamOverlay : IDisposable
 
     void Start()
     {
-        var made = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
-        try { made.Start(8); }
-        catch (SocketException)
-        {
-            made.Dispose();
-            problem = $"Port {port} is in use by another program.";
-            return;
-        }
-        listener = made;
-        Address = made.LocalEndpoint.ToString();
+        problem = server.Start(IPAddress.Loopback, port);
+        if (Address == null) return;
         latest = Hidden;
-        running = new();
-        viewers = CancellationTokenSource.CreateLinkedTokenSource(running.Token);
-        _ = Accept(made, Address!, running.Token);
+        viewers = CancellationTokenSource.CreateLinkedTokenSource(server.Running);
     }
 
     void Stop()
     {
-        running?.Cancel();
-        running = viewers = null;
-        listener?.Dispose();
-        listener = null;
-        Address = null;
+        server.Stop();
+        viewers = null;
     }
 
-    async Task Accept(TcpListener source, string address, CancellationToken stop)
+    async Task Serve(Visit visit)
     {
-        while (!stop.IsCancellationRequested)
-        {
-            TcpClient client;
-            try { client = await source.AcceptTcpClientAsync(stop).ConfigureAwait(false); }
-            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { return; }
-            catch (SocketException) { await Task.Delay(200, CancellationToken.None).ConfigureAwait(false); continue; }
-            if (Interlocked.Increment(ref connections) > MaxConnections)
-            {
-                Interlocked.Decrement(ref connections);
-                client.Dispose();
-                continue;
-            }
-            _ = Task.Run(async () =>
-            {
-                try { using (client) await Serve(client, address, stop).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException or UnauthorizedAccessException) { }
-                finally { Interlocked.Decrement(ref connections); }
-            }, CancellationToken.None);
-        }
-    }
-
-    async Task Serve(TcpClient client, string address, CancellationToken stop)
-    {
-        client.NoDelay = true;
-        var stream = client.GetStream();
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        limit.CancelAfter(TimeSpan.FromSeconds(10));
-        var request = await DeviceScreen.Read(stream, limit.Token).ConfigureAwait(false);
-        Task Plain(string status) => DeviceScreen.Reply(stream, status, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(status), limit.Token);
-        if (request == null) { await Plain("400 Bad Request"); return; }
-        // A website open in the player's browser cannot reach this through a borrowed host name.
-        if (!request.Headers.TryGetValue("Host", out var host) || host != address) { await Plain("421 Misdirected Request"); return; }
-        if (request.Method != "GET") { await Plain("405 Method Not Allowed"); return; }
+        var request = visit.Request;
+        if (request.Method != "GET") { await visit.Plain("405 Method Not Allowed"); return; }
         string key;
         CancellationToken ended;
         lock (gate) { key = settings.Key; ended = viewers?.Token ?? new(true); }
         var asked = request.Path;
         if (asked.Length < 34 || asked[0] != '/' || asked[33] != '/' ||
-            !CryptographicOperations.FixedTimeEquals(Encoding.Latin1.GetBytes(asked[1..33]), Encoding.Latin1.GetBytes(key))) { await Plain("404 Not Found"); return; }
+            !CryptographicOperations.FixedTimeEquals(Encoding.Latin1.GetBytes(asked[1..33]), Encoding.Latin1.GetBytes(key))) { await visit.Plain("404 Not Found"); return; }
         var name = asked[34..];
-        if (name == "events") { await Stream(stream, ended); return; }
+        if (name == "events") { await Stream(visit, ended); return; }
         var page = Path.Combine(ui, "stream.html");
-        if (!File.Exists(page)) { await Plain("404 Not Found"); return; }
-        var html = await File.ReadAllTextAsync(page, limit.Token).ConfigureAwait(false);
-        if (name == "") { await DeviceScreen.Reply(stream, "200 OK", "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), limit.Token); return; }
+        if (!File.Exists(page)) { await visit.Plain("404 Not Found"); return; }
+        var html = await File.ReadAllTextAsync(page, visit.Limit).ConfigureAwait(false);
+        if (name == "") { await visit.Reply("200 OK", "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html)); return; }
         // Only the files the overlay page itself names.
-        var type = Path.GetExtension(name) switch { ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8", _ => null };
-        if (type == null || !Regex.Matches(html, "(?:src|href)=\"([a-z]+\\.(?:js|css))\"").Any(m => m.Groups[1].Value == name)) { await Plain("404 Not Found"); return; }
-        await DeviceScreen.Reply(stream, "200 OK", type, await File.ReadAllBytesAsync(Path.Combine(ui, name), limit.Token).ConfigureAwait(false), limit.Token);
+        var type = LocalServer.TypeOf(name);
+        if (type == null || !Regex.Matches(html, "(?:src|href)=\"([a-z]+\\.(?:js|css))\"").Any(m => m.Groups[1].Value == name)) { await visit.Plain("404 Not Found"); return; }
+        await visit.Reply("200 OK", type, await File.ReadAllBytesAsync(Path.Combine(ui, name), visit.Limit).ConfigureAwait(false));
     }
 
     // Sends the newest values only. When the main window stops sending, viewers see nothing instead of old numbers.
-    async Task Stream(NetworkStream stream, CancellationToken stop)
+    async Task Stream(Visit visit, CancellationToken stop)
     {
         Interlocked.Increment(ref watching);
         Changed?.Invoke();
         try
         {
-            await DeviceScreen.Write(stream, $"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n{DeviceScreen.Safety}Connection: close\r\n\r\nretry: 2000\n\n", stop).ConfigureAwait(false);
+            await visit.StartEvents(stop).ConfigureAwait(false);
             string? sent = null, over = null;
             while (true)
             {
@@ -301,7 +257,7 @@ internal sealed class StreamOverlay : IDisposable
                     now = latest; waiting = next.Task;
                 }
                 var cover = map.Showing;
-                await DeviceScreen.Write(stream, ReferenceEquals(now, sent) && cover == over ? "event: ping\ndata: 1\n\n" : $"data: {With(now, cover)}\n\n", stop).ConfigureAwait(false);
+                await visit.Write(ReferenceEquals(now, sent) && cover == over ? "event: ping\ndata: 1\n\n" : $"data: {With(now, cover)}\n\n", stop).ConfigureAwait(false);
                 sent = now; over = cover;
                 await Task.WhenAny(waiting, Task.Delay(1000, stop)).ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();

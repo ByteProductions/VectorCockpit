@@ -15,7 +15,7 @@ namespace VectorCockpit;
 internal sealed class DeviceScreen : IDisposable
 {
     internal const int DefaultPort = 2943;
-    const int MaxDevices = 10, MaxConnections = 48, HeaderLimit = 8192;
+    const int MaxDevices = 10, MaxConnections = 48;
     const string Letters = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
     static readonly TimeSpan CodeLife = TimeSpan.FromMinutes(5);
 
@@ -33,22 +33,22 @@ internal sealed class DeviceScreen : IDisposable
     State state = new(1, "Demo", 0, null, null, null, 0);
     string? keys;
     TaskCompletionSource next = Fresh();
-    TcpListener? listener;
-    CancellationTokenSource? running;
+    readonly LocalServer server;
     string? code;
     DateTime codeEnds;
-    int misses, connections;
+    int misses;
     bool disposed;
 
     internal event Action? Changed;
     internal event Action<Press>? Pressed;
     internal string? Problem { get; private set; }
-    internal string? Address { get; private set; }
+    internal string? Address => server.Address;
 
     internal DeviceScreen(string directory, string ui, IPAddress? testAddress = null, int port = DefaultPort)
     {
         path = Path.Combine(directory, "devices.json");
         this.ui = ui; this.testAddress = testAddress; this.port = port;
+        server = new(MaxConnections, from => Private(from) || testAddress != null && IPAddress.IsLoopback(from), Serve);
         try
         {
             if (File.Exists(path) && new FileInfo(path).Length < 65536 &&
@@ -71,7 +71,7 @@ internal sealed class DeviceScreen : IDisposable
         {
             if (disposed) return;
             settings = settings with { On = on };
-            Stop();
+            server.Stop();
             Problem = null;
             if (on) Start();
             Save();
@@ -109,7 +109,7 @@ internal sealed class DeviceScreen : IDisposable
             return new
             {
                 type = "devices", on = settings.On, address = Address, problem = Problem,
-                code = listener == null ? null : code,
+                code = Address == null ? null : code,
                 full = settings.Devices.Length >= MaxDevices,
                 devices = settings.Devices.Select(d => new { id = d.Id, name = d.Name, added = d.Added, online = open.ContainsKey(d.Id) }).ToArray()
             };
@@ -175,8 +175,8 @@ internal sealed class DeviceScreen : IDisposable
         {
             if (disposed || !settings.On || testAddress != null) return;
             var now = HomeAddress();
-            if (listener != null && now is not null && Address == $"{now}:{port}") return;
-            Stop();
+            if (now is not null && Address == $"{now}:{port}") return;
+            server.Stop();
             Problem = null;
             Start();
         }
@@ -187,151 +187,49 @@ internal sealed class DeviceScreen : IDisposable
     {
         var ip = testAddress ?? HomeAddress();
         if (ip == null) { Problem = "No home network found. Connect this PC to your router or Wi-Fi."; return; }
-        var made = new TcpListener(ip, port) { ExclusiveAddressUse = true };
-        try { made.Start(16); }
-        catch (SocketException)
-        {
-            made.Dispose();
-            Problem = $"Port {port} is in use by another program.";
-            return;
-        }
-        listener = made;
-        Address = made.LocalEndpoint.ToString();
-        running = new();
-        _ = Accept(made, Address!, running.Token);
-    }
-
-    void Stop()
-    {
-        running?.Cancel();
-        running = null;
-        listener?.Dispose();
-        listener = null;
-        Address = null;
-    }
-
-    async Task Accept(TcpListener source, string address, CancellationToken stop)
-    {
-        while (!stop.IsCancellationRequested)
-        {
-            TcpClient client;
-            try { client = await source.AcceptTcpClientAsync(stop).ConfigureAwait(false); }
-            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { return; }
-            catch (SocketException) { await Task.Delay(200, CancellationToken.None).ConfigureAwait(false); continue; }
-            var from = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
-            bool allowed = from != null && (Private(from) || testAddress != null && IPAddress.IsLoopback(from));
-            if (!allowed || Interlocked.Increment(ref connections) > MaxConnections)
-            {
-                if (allowed) Interlocked.Decrement(ref connections);
-                client.Dispose();
-                continue;
-            }
-            _ = Task.Run(async () =>
-            {
-                try { using (client) await Serve(client, address, stop).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException or UnauthorizedAccessException) { }
-                finally { Interlocked.Decrement(ref connections); }
-            }, CancellationToken.None);
-        }
+        Problem = server.Start(ip, port);
     }
 
     // ---- One request per connection ----
 
-    internal record Request(string Method, string Path, Dictionary<string, string> Headers, string Body);
-
-    internal static async Task<Request?> Read(NetworkStream stream, CancellationToken stop)
+    async Task Serve(Visit visit)
     {
-        var buffer = new byte[HeaderLimit];
-        int count = 0, end = -1;
-        while (end < 0)
-        {
-            if (count == buffer.Length) return null;
-            int n = await stream.ReadAsync(buffer.AsMemory(count), stop).ConfigureAwait(false);
-            if (n == 0) return null;
-            count += n;
-            end = buffer.AsSpan(0, count).IndexOf("\r\n\r\n"u8);
-        }
-        var lines = Encoding.Latin1.GetString(buffer, 0, end).Split("\r\n");
-        var first = lines[0].Split(' ');
-        if (first.Length != 3 || !first[2].StartsWith("HTTP/1.", StringComparison.Ordinal)) return null;
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var line in lines.Skip(1))
-        {
-            int colon = line.IndexOf(':');
-            // Repeated headers are ambiguous, so the request is refused.
-            if (colon < 1 || !headers.TryAdd(line[..colon], line[(colon + 1)..].Trim())) return null;
-        }
-        if (headers.ContainsKey("Transfer-Encoding")) return null;
-        int length = 0;
-        if (headers.TryGetValue("Content-Length", out var size) &&
-            (!int.TryParse(size, System.Globalization.NumberStyles.None, null, out length) || length > 256)) return null;
-        int start = end + 4;
-        if (start + length > buffer.Length) return null;
-        while (count < start + length)
-        {
-            int n = await stream.ReadAsync(buffer.AsMemory(count), stop).ConfigureAwait(false);
-            if (n == 0) return null;
-            count += n;
-        }
-        return new(first[0], first[1], headers, Encoding.Latin1.GetString(buffer, start, length));
-    }
-
-    internal static async Task Reply(NetworkStream stream, string status, string type, byte[] body, CancellationToken stop, string extra = "")
-    {
-        var head = $"HTTP/1.1 {status}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\n{extra}{Safety}Connection: close\r\n\r\n";
-        await stream.WriteAsync(Encoding.Latin1.GetBytes(head), stop).ConfigureAwait(false);
-        await stream.WriteAsync(body, stop).ConfigureAwait(false);
-        await stream.FlushAsync(stop).ConfigureAwait(false);
-    }
-    internal const string Safety = "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\nX-Frame-Options: DENY\r\nCross-Origin-Resource-Policy: same-origin\r\n";
-
-    async Task Serve(TcpClient client, string address, CancellationToken stop)
-    {
-        client.NoDelay = true;
-        var stream = client.GetStream();
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        limit.CancelAfter(TimeSpan.FromSeconds(10));
-        var request = await Read(stream, limit.Token).ConfigureAwait(false);
-        Task Plain(string status) => Reply(stream, status, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(status), limit.Token);
-        if (request == null) { await Plain("400 Bad Request"); return; }
-        // A page on another site cannot reach this one through a borrowed host name.
-        if (!request.Headers.TryGetValue("Host", out var host) || host != address) { await Plain("421 Misdirected Request"); return; }
-
+        var request = visit.Request;
         if (request.Method == "POST" && request.Path == "/pair")
         {
-            if (request.Headers.TryGetValue("Origin", out var origin) && origin != "http://" + address) { await Plain("403 Forbidden"); return; }
+            if (request.Headers.TryGetValue("Origin", out var origin) && origin != "http://" + visit.Address) { await visit.Plain("403 Forbidden"); return; }
             var typed = request.Body.StartsWith("code=", StringComparison.Ordinal) ? request.Body[5..] : "";
             var token = Pair(typed.Trim().ToUpperInvariant(), NameOf(request.Headers.GetValueOrDefault("User-Agent") ?? ""), out var why);
-            if (token == null) { await PairPage(stream, "", why, limit.Token); return; }
-            await Reply(stream, "303 See Other", "text/plain", [], limit.Token,
+            if (token == null) { await PairPage(visit, "", why); return; }
+            await visit.Reply("303 See Other", "text/plain", [],
                 $"Location: /\r\nSet-Cookie: vector={token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict\r\n");
             Changed?.Invoke();
             return;
         }
         if (request.Method == "POST" && request.Path == "/tap")
         {
-            if (Known(request.Headers.GetValueOrDefault("Cookie") ?? "") == null) { await Plain("401 Unauthorized"); return; }
+            if (Known(request.Headers.GetValueOrDefault("Cookie") ?? "") == null) { await visit.Plain("401 Unauthorized"); return; }
             // A browser always names the page a press came from. Only this dash may send one.
-            if (request.Headers.GetValueOrDefault("Origin") != "http://" + address) { await Plain("403 Forbidden"); return; }
-            if (request.Headers.GetValueOrDefault("Content-Type")?.Split(';')[0].Trim() != "application/json") { await Plain("415 Unsupported Media Type"); return; }
-            if (ReadPress(request.Body) is not { } press) { await Plain("400 Bad Request"); return; }
+            if (request.Headers.GetValueOrDefault("Origin") != "http://" + visit.Address) { await visit.Plain("403 Forbidden"); return; }
+            if (request.Headers.GetValueOrDefault("Content-Type")?.Split(';')[0].Trim() != "application/json") { await visit.Plain("415 Unsupported Media Type"); return; }
+            if (ReadPress(request.Body) is not { } press) { await visit.Plain("400 Bad Request"); return; }
             bool current;
             lock (gate) current = state.Mode == "Live" && state.Connection == press.Connection;
-            if (!current) { await Plain("409 Conflict"); return; }
+            if (!current) { await visit.Plain("409 Conflict"); return; }
             Pressed?.Invoke(press);
-            await Reply(stream, "204 No Content", "text/plain", [], limit.Token);
+            await visit.Reply("204 No Content", "text/plain", []);
             return;
         }
-        if (request.Method != "GET") { await Plain("405 Method Not Allowed"); return; }
+        if (request.Method != "GET") { await visit.Plain("405 Method Not Allowed"); return; }
         // The home screen icon and name hold nothing private, and phones fetch them without the cookie.
         if (request.Path == "/app.webmanifest")
         {
-            await Reply(stream, "200 OK", "application/manifest+json", Encoding.UTF8.GetBytes(Manifest), limit.Token);
+            await visit.Reply("200 OK", "application/manifest+json", Encoding.UTF8.GetBytes(Manifest));
             return;
         }
         if (request.Path is "/icon-180.png" or "/icon-192.png" or "/icon-512.png")
         {
-            await Reply(stream, "200 OK", "image/png", await File.ReadAllBytesAsync(Path.Combine(ui, request.Path[1..]), limit.Token).ConfigureAwait(false), limit.Token);
+            await visit.Reply("200 OK", "image/png", await File.ReadAllBytesAsync(Path.Combine(ui, request.Path[1..]), visit.Limit).ConfigureAwait(false));
             return;
         }
         var device = Known(request.Headers.GetValueOrDefault("Cookie") ?? "");
@@ -339,28 +237,28 @@ internal sealed class DeviceScreen : IDisposable
         if (request.Path.StartsWith("/pair/", StringComparison.Ordinal))
         {
             // An Apple home screen icon keeps the address it was added from, so a connected device goes straight on.
-            if (device != null) { await Reply(stream, "303 See Other", "text/plain", [], limit.Token, "Location: /\r\n"); return; }
+            if (device != null) { await visit.Reply("303 See Other", "text/plain", [], "Location: /\r\n"); return; }
             var given = request.Path[6..];
-            await PairPage(stream, given.Length == 8 && given.All(Letters.Contains) ? given : "", "", limit.Token, apple);
+            await PairPage(visit, given.Length == 8 && given.All(Letters.Contains) ? given : "", "", apple);
             return;
         }
         if (device == null)
         {
-            if (request.Path == "/") await PairPage(stream, "", "", limit.Token, apple); else await Plain("401 Unauthorized");
+            if (request.Path == "/") await PairPage(visit, "", "", apple); else await visit.Plain("401 Unauthorized");
             return;
         }
-        if (request.Path == "/events") { await Stream(stream, device, stop); return; }
+        if (request.Path == "/events") { await Stream(visit, device); return; }
         if (request.Path == "/")
         {
-            var page = Page(await File.ReadAllTextAsync(Path.Combine(ui, "index.html"), limit.Token).ConfigureAwait(false));
-            await Reply(stream, "200 OK", "text/html; charset=utf-8", Encoding.UTF8.GetBytes(page), limit.Token);
+            var page = Page(await File.ReadAllTextAsync(Path.Combine(ui, "index.html"), visit.Limit).ConfigureAwait(false));
+            await visit.Reply("200 OK", "text/html; charset=utf-8", Encoding.UTF8.GetBytes(page));
             return;
         }
         // Only names already in the ui folder match, so a path cannot leave it.
         var file = Directory.EnumerateFiles(ui).FirstOrDefault(f => "/" + Path.GetFileName(f) == request.Path);
-        var type = Path.GetExtension(file) switch { ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8", _ => null };
-        if (file == null || type == null) { await Plain("404 Not Found"); return; }
-        await Reply(stream, "200 OK", type, await File.ReadAllBytesAsync(file, limit.Token).ConfigureAwait(false), limit.Token);
+        var type = LocalServer.TypeOf(file);
+        if (file == null || type == null) { await visit.Plain("404 Not Found"); return; }
+        await visit.Reply("200 OK", type, await File.ReadAllBytesAsync(file, visit.Limit).ConfigureAwait(false));
     }
 
     static Press? ReadPress(string body)
@@ -403,7 +301,7 @@ internal sealed class DeviceScreen : IDisposable
             .Replace("content=\"width=device-width,initial-scale=1\"", "content=\"width=device-width,initial-scale=1,viewport-fit=cover\"");
     }
 
-    static Task PairPage(NetworkStream stream, string given, string problem, CancellationToken stop, bool apple = false)
+    static Task PairPage(Visit visit, string given, string problem, bool apple = false)
     {
         // Both values come from fixed text or the code alphabet, never from the request as sent.
         var html = $$"""
@@ -418,7 +316,7 @@ internal sealed class DeviceScreen : IDisposable
             <input name="code" value="{{given}}" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code" required><button>Connect this device</button>
             {{(apple ? "<p class=\"tip\"><b>Want it as an app?</b> Before you connect, tap Share, then Add to Home Screen. Open the new icon and connect there.</p>" : "")}}</form></body></html>
             """;
-        return Reply(stream, problem.Length > 0 ? "403 Forbidden" : "200 OK", "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), stop,
+        return visit.Reply(problem.Length > 0 ? "403 Forbidden" : "200 OK", "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html),
             "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n");
     }
 
@@ -463,9 +361,9 @@ internal sealed class DeviceScreen : IDisposable
         agent.Contains("Windows") ? "Windows PC" : agent.Contains("Macintosh") ? "iPad or Mac" : agent.Contains("Linux") ? "Linux device" : "Device";
 
     // Sends the newest state. A slow device skips readings instead of falling behind.
-    async Task Stream(NetworkStream stream, Device device, CancellationToken stop)
+    async Task Stream(Visit visit, Device device)
     {
-        using var ended = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(visit.Stop);
         lock (gate)
         {
             // It may have been removed since its cookie was checked.
@@ -476,7 +374,7 @@ internal sealed class DeviceScreen : IDisposable
         Changed?.Invoke();
         try
         {
-            await Write(stream, $"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n{Safety}Connection: close\r\n\r\nretry: 2000\n\n", ended.Token).ConfigureAwait(false);
+            await visit.StartEvents(ended.Token).ConfigureAwait(false);
             int source = 0;
             string? frame = null, actions = null, chosen = null;
             // Answers given before this device joined are not repeated to it.
@@ -501,7 +399,7 @@ internal sealed class DeviceScreen : IDisposable
                 if (now.Said != said) Add(now.Notice);
                 source = now.Source; actions = now.Actions; frame = now.Frame; said = now.Said; chosen = picked;
                 if (text.Length == 0) text.Append("event: ping\ndata: 1\n\n");
-                await Write(stream, text.ToString(), ended.Token).ConfigureAwait(false);
+                await visit.Write(text.ToString(), ended.Token).ConfigureAwait(false);
                 await Task.WhenAny(waiting, Task.Delay(2000, ended.Token)).ConfigureAwait(false);
                 ended.Token.ThrowIfCancellationRequested();
             }
@@ -512,13 +410,6 @@ internal sealed class DeviceScreen : IDisposable
                 if (open.TryGetValue(device.Id, out var streams) && streams.Remove(ended) && streams.Count == 0) open.Remove(device.Id);
             if (!disposed) Changed?.Invoke();
         }
-    }
-
-    internal static async Task Write(NetworkStream stream, string text, CancellationToken stop)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        limit.CancelAfter(TimeSpan.FromSeconds(8));
-        await stream.WriteAsync(Encoding.UTF8.GetBytes(text), limit.Token).ConfigureAwait(false);
     }
 
     void Save()
@@ -534,6 +425,6 @@ internal sealed class DeviceScreen : IDisposable
     public void Dispose()
     {
         NetworkChange.NetworkAddressChanged -= NetworkMoved;
-        lock (gate) { disposed = true; code = null; Stop(); }
+        lock (gate) { disposed = true; code = null; server.Stop(); }
     }
 }
